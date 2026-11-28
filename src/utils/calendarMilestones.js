@@ -162,6 +162,19 @@ export function extractCalendarMilestones(events = [], activeGames = null) {
     }
     // 3) 공식 특별 방송
     else if (t.includes('공식방송')) {
+      const specialStreamTag =
+        !verPrefix && e.version && !/^(?:행사|이벤트|콜라보)$/.test(e.version.trim())
+          ? e.version.trim()
+          : '';
+      const streamTitle = verPrefix
+        ? `${verPrefix}특별방송`
+        : specialStreamTag
+        ? `${specialStreamTag} 방송`
+        : '특별방송';
+      const streamCompact = verPrefix
+        ? `${verPrefix.trim()} 방송`
+        : specialStreamTag || '방송';
+
       milestones.push({
         id: `${e.id}_cal_stream`,
         date: sDate,
@@ -174,9 +187,9 @@ export function extractCalendarMilestones(events = [], activeGames = null) {
         category: 'broadcast',
         categoryLabel: '특별 방송',
         badgeLabel: isFixed ? '확정' : '예상',
-        title: `${verPrefix}특별방송`,
-        label: `${verPrefix}특별방송`,
-        compactTitle: `${verPrefix.trim() || ''} 방송`.trim(),
+        title: streamTitle,
+        label: streamTitle,
+        compactTitle: streamCompact,
         time: e.time || '',
         priority: 3,
         isEnd: false,

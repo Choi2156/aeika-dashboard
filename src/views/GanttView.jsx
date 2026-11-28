@@ -733,10 +733,16 @@ export default function GanttView({
         const flagBgColor = isFixed ? color : 'rgba(24, 31, 46, 0.88)';
         const badgeLabel = isFixed ? 'LIVE' : '예상';
         const verTag = formatEventVersion(ev.version, { stripPhase: true });
+        const specialLabel =
+          !verTag && ev.version && !/^(?:행사|이벤트|콜라보)$/.test(ev.version.trim())
+            ? ev.version.trim()
+            : '';
         const streamText = isCompactScale
-          ? verTag || '방송'
+          ? verTag || specialLabel || '방송'
           : verTag
           ? `${verTag} 특별 방송`
+          : specialLabel
+          ? `${specialLabel} 방송`
           : '특별 방송';
 
         return (
