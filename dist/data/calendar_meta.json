@@ -1,12 +1,12 @@
 {
   "year": 2026,
-  "month": 11,
-  "last_updated": "2026-11-29",
-  "generated_at": "2026-11-29 01:45:15",
-  "title": "2026년 11월 서브컬쳐 게임 일정 캘린더",
+  "month": 12,
+  "last_updated": "2026-12-02",
+  "generated_at": "2026-12-02 13:18:04",
+  "title": "2026년 12월 서브컬쳐 게임 일정 캘린더",
   "png_file": "./assets/calendar/calendar_current.png",
   "webp_file": "./assets/calendar/calendar_current.webp",
-  "download_name": "게임일정_26년11월.png",
-  "archive_png": "./archive/calendars/calendar_2026_11.png",
-  "archive_webp": "./archive/calendars/calendar_2026_11.webp"
+  "download_name": "게임일정_26년12월.png",
+  "archive_png": "./archive/calendars/calendar_2026_12.png",
+  "archive_webp": "./archive/calendars/calendar_2026_12.webp"
 }
