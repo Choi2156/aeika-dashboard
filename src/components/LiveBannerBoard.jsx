@@ -78,12 +78,13 @@ export default function LiveBannerBoard({ events, gamesConfig, activeGames, onEv
     return diffDays(dateStr1, dateStr2);
   };
 
-  // 현재 진행 중이거나 7일 이내 도래할 주요 일정 필터링 (전·후반 중복 제거)
+  // 공식 확정(is_fixed)된 진행 중 또는 7일 이내 주요 일정만 필터링 (예상 일정 제외, 전·후반 중복 제거)
   const liveEvents = useMemo(() => {
     if (!events || events.length === 0) return [];
 
     const activeCandidates = events.filter((ev) => {
       if (!ev.start_date) return false;
+      if (ev.is_fixed !== true && ev.is_fixed !== 'true') return false;
       if (activeGames && activeGames[ev.game] === false) {
         return false;
       }
@@ -182,7 +183,7 @@ export default function LiveBannerBoard({ events, gamesConfig, activeGames, onEv
   };
 
   const getBannerMeta = (ev) => {
-    const isFixed = ev.is_fixed === true;
+    const isFixed = ev.is_fixed === true || ev.is_fixed === 'true';
     const diff = getDaysDiff(todayStr, ev.start_date);
     const diffEnd = ev.end_date ? getDaysDiff(todayStr, ev.end_date) : 0;
     const isUpcoming = diff > 0 && diff <= 7;
