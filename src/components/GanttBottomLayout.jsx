@@ -495,6 +495,7 @@ function GanttBottomLayout({
                           src={imgSrc}
                           alt={cleanTitle}
                           className="media-card__thumb"
+                          style={ev.img_pos ? { '--img-pos': ev.img_pos } : undefined}
                           loading="lazy"
                           onError={(e) => {
                             const fallback = gamesConfig?.[ev.game]?.defaultImg;

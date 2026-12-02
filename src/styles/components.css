@@ -593,7 +593,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 16%;
+  object-position: var(--img-pos, center 16%);
   display: block;
   transform: scale(1.06) translateX(8px);
   transition: transform 950ms var(--ease-out-expo), filter 600ms ease;
@@ -1301,6 +1301,7 @@
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
+  object-position: var(--img-pos, center 15%);
   display: block;
   border-radius: inherit;
   transition: transform 320ms var(--ease-out-expo);

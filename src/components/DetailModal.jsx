@@ -237,6 +237,7 @@ export default function DetailModal({ event, events, displayTypeName, gamesConfi
                   className="modal-image"
                   src={imageSrc}
                   alt={event.title || '이벤트 이미지'}
+                  style={event.img_pos ? { '--img-pos': event.img_pos } : undefined}
                   loading="lazy"
                   onError={(e) => {
                     e.target.style.display = 'none';

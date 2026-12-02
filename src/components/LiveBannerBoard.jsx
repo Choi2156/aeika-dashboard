@@ -346,6 +346,7 @@ export default function LiveBannerBoard({ events, gamesConfig, activeGames, onEv
                   src={imgSrc}
                   alt={ev.title}
                   className="live-banner-slide__img"
+                  style={ev.img_pos ? { '--img-pos': ev.img_pos } : undefined}
                   fetchPriority={isSlideActive ? 'high' : 'low'}
                   loading={isSlideActive || isAdjacentSlide ? undefined : 'lazy'}
                   decoding="async"

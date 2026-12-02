@@ -560,6 +560,7 @@ export default function ListView({
                           className="list-view__card-bg-img"
                           src={imgSrc}
                           alt=""
+                          style={event.img_pos ? { '--img-pos': event.img_pos } : undefined}
                           loading="lazy"
                         />
                         <div className="list-view__card-bg-mask" />
