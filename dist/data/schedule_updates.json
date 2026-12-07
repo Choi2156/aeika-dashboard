@@ -1377,5 +1377,19 @@
     "detail": "✦ 복각 캐릭터: 5★ 니콜 [후반], 5★ 바르카 [후반]\n✦ 후반부 주요 이벤트:\n  - 「모의전·전략 대결」 (1/8 ~ 1/18)\n  - 성유물 2배: 「축성의 격류」 (1/18 ~ 1/25)",
     "custom_img": "genshin_7.3_banner.webp",
     "link": "https://youtu.be/QmlpZjYQAak"
+  },
+  {
+    "id": "EVT_HSR_20261211_0001",
+    "game": "붕괴: 스타레일",
+    "version": "4.8",
+    "type": "공식방송",
+    "title": "4.8 버전 「필름에서 온 여행객」 프리뷰 스페셜 프로그램",
+    "date": "2026-12-11",
+    "end_date": "2026-12-11",
+    "time": "20:30",
+    "is_fixed": true,
+    "detail": "✦ 방송 일시: 2026/12/11(금) 20:30 (KST)\n✦ 시청 채널: 공식 YouTube 채널\n✦ 주요 내용: 4.8 버전 「필름에서 온 여행객」 프리뷰 및 젠레스 존 제로 콜라보 특별 콘텐츠 소개 (엘렌 조, 아스트라 야오(배포) 출시 예정)\n✦ 방송 혜택: 방송 중 리딤코드 등 특별 혜택 공개 예정",
+    "custom_img": "starrail_4.8_stream.webp",
+    "link": "https://www.youtube.com/live/icurj1hV2gA?si=f3_6PIW0ZOjPpQzk"
   }
 ]
