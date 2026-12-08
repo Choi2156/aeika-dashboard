@@ -1483,6 +1483,10 @@
     scroll-snap-type: y mandatory;
   }
 
+  .list-view__row {
+    scroll-snap-stop: always;
+  }
+
   .list-view__stage-fade {
     height: 68px;
     right: 0;

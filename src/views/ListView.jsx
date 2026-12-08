@@ -105,6 +105,8 @@ export default function ListView({
   const pendingPastScrollRef = useRef(null);
   const hasInitializedRef = useRef(false);
   const prevSearchRef = useRef('');
+  const activeEventKeyRef = useRef(null);
+  const wheelStateRef = useRef({ accum: 0, lastEventAt: 0, lastStepAt: 0 });
 
   // 탭 전환 후 복귀 시 초기 상태(14일)로 자연 복원되도록 비영구 로컬 상태로만 관리
   const [pastWindowDays, setPastWindowDays] = useState(DEFAULT_PAST_DAYS);
@@ -112,6 +114,7 @@ export default function ListView({
   const [focusedDate, setFocusedDate] = useState(null);
   const [isTodayPing, setIsTodayPing] = useState(false);
   const [activeEventKey, setActiveEventKey] = useState(null);
+  activeEventKeyRef.current = activeEventKey;
 
   const setRowRef = useCallback((key, el) => {
     if (el) {
@@ -442,11 +445,63 @@ export default function ListView({
       clearProgrammaticLock();
     };
 
+    const handleStageWheel = (e) => {
+      if (!isScrollableStage || eventRows.length <= 1) return;
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+
+      const dy =
+        e.deltaMode === 1
+          ? e.deltaY * 32
+          : e.deltaMode === 2
+            ? e.deltaY * stage.clientHeight
+            : e.deltaY;
+      if (dy === 0) return;
+
+      const curKey = programmaticScrollRef.current.targetKey || activeEventKeyRef.current;
+      const foundIdx = eventRows.findIndex((r) => r.key === curKey);
+      const curIdx = foundIdx === -1 ? 0 : foundIdx;
+      const dir = dy > 0 ? 1 : -1;
+
+      if ((dir > 0 && curIdx >= eventRows.length - 1) || (dir < 0 && curIdx <= 0)) {
+        wheelStateRef.current.accum = 0;
+        return;
+      }
+
+      e.preventDefault();
+
+      const now = performance.now();
+      const ws = wheelStateRef.current;
+      const isDiscreteNotch = e.deltaMode === 1 || Math.abs(dy) >= 48;
+
+      if (isDiscreteNotch) {
+        if (now - ws.lastStepAt < 95) return;
+        ws.accum = 0;
+        ws.lastStepAt = now;
+        ws.lastEventAt = now;
+        const nextIdx = Math.max(0, Math.min(eventRows.length - 1, curIdx + dir));
+        centerRowByKey(eventRows[nextIdx].key, 'smooth', true);
+      } else {
+        if (now - ws.lastEventAt > 180 || (ws.accum !== 0 && Math.sign(ws.accum) !== dir)) {
+          ws.accum = 0;
+        }
+        ws.lastEventAt = now;
+        if (now - ws.lastStepAt < 130) return;
+        ws.accum += dy;
+        if (Math.abs(ws.accum) >= 55) {
+          ws.accum = 0;
+          ws.lastStepAt = now;
+          const nextIdx = Math.max(0, Math.min(eventRows.length - 1, curIdx + dir));
+          centerRowByKey(eventRows[nextIdx].key, 'smooth', true);
+        }
+      }
+    };
+
     syncStageFocus();
 
     stage.addEventListener('scroll', scheduleSync, { passive: true });
-    stage.addEventListener('wheel', handleUserInterrupt, { passive: true });
+    stage.addEventListener('wheel', handleStageWheel, { passive: false });
     stage.addEventListener('touchstart', handleUserInterrupt, { passive: true });
+    stage.addEventListener('pointerdown', handleUserInterrupt, { passive: true });
 
     let resizeObserver = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -456,9 +511,11 @@ export default function ListView({
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
+      wheelStateRef.current.accum = 0;
       stage.removeEventListener('scroll', scheduleSync);
-      stage.removeEventListener('wheel', handleUserInterrupt);
+      stage.removeEventListener('wheel', handleStageWheel);
       stage.removeEventListener('touchstart', handleUserInterrupt);
+      stage.removeEventListener('pointerdown', handleUserInterrupt);
       if (resizeObserver) resizeObserver.disconnect();
     };
   }, [eventRows, isScrollableStage, clearProgrammaticLock]);
@@ -535,7 +592,9 @@ export default function ListView({
 
   function handleStep(delta) {
     if (eventRows.length === 0) return;
-    const baseIdx = activeEventIndex === -1 ? 0 : activeEventIndex;
+    const curKey = programmaticScrollRef.current.targetKey || activeEventKey;
+    const foundIdx = eventRows.findIndex((r) => r.key === curKey);
+    const baseIdx = foundIdx === -1 ? (activeEventIndex === -1 ? 0 : activeEventIndex) : foundIdx;
     const nextIdx = Math.max(0, Math.min(eventRows.length - 1, baseIdx + delta));
     const nextRow = eventRows[nextIdx];
     if (nextRow) {
