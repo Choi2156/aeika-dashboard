@@ -107,6 +107,17 @@ export default function ListView({
   const prevSearchRef = useRef('');
   const activeEventKeyRef = useRef(null);
   const wheelStateRef = useRef({ accum: 0, lastEventAt: 0, lastStepAt: 0 });
+  const dragStateRef = useRef({
+    down: false,
+    active: false,
+    startY: 0,
+    lastY: 0,
+    lastTime: 0,
+    velocity: 0,
+    inertiaRaf: 0,
+  });
+  const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef(null);
 
   // 탭 전환 후 복귀 시 초기 상태(14일)로 자연 복원되도록 비영구 로컬 상태로만 관리
   const [pastWindowDays, setPastWindowDays] = useState(DEFAULT_PAST_DAYS);
@@ -285,11 +296,25 @@ export default function ListView({
     programmaticScrollRef.current.targetKey = null;
   }, []);
 
+  const cancelInertia = useCallback(() => {
+    const drag = dragStateRef.current;
+    if (drag.inertiaRaf) {
+      cancelAnimationFrame(drag.inertiaRaf);
+      drag.inertiaRaf = 0;
+    }
+    drag.velocity = 0;
+    if (stageRef.current) {
+      stageRef.current.classList.remove('list-view__stage--dragging');
+    }
+  }, []);
+
   const centerRowByKey = useCallback(
     (rowKey, behavior = 'smooth', lockActive = true) => {
       const stage = stageRef.current;
       const rowEl = rowKey ? rowRefsMap.current.get(rowKey) : null;
       if (!stage || !rowEl) return;
+
+      cancelInertia();
 
       const rowTop = getOffsetTopWithin(rowEl, stage);
       const targetTop = rowTop + rowEl.offsetHeight / 2 - stage.clientHeight / 2;
@@ -314,7 +339,7 @@ export default function ListView({
         stage.scrollTo({ top: clamped, behavior });
       }
     },
-    [clearProgrammaticLock]
+    [clearProgrammaticLock, cancelInertia]
   );
 
   // 1. 최초 진입 시 TODAY(또는 가장 임박한 일정)를 스테이지 정중앙에 즉시(무점프) 배치
@@ -442,7 +467,157 @@ export default function ListView({
     };
 
     const handleUserInterrupt = () => {
+      cancelInertia();
       clearProgrammaticLock();
+    };
+
+    const findClosestEventKey = (curStage) => {
+      const centerY = curStage.scrollTop + curStage.clientHeight / 2;
+      let closestKey = null;
+      let minDist = Infinity;
+      for (let i = 0; i < eventRows.length; i++) {
+        const key = eventRows[i].key;
+        const rowEl = rowRefsMap.current.get(key);
+        if (!rowEl) continue;
+        const rowTop = getOffsetTopWithin(rowEl, curStage);
+        const rowCenter = rowTop + rowEl.offsetHeight / 2;
+        const dist = Math.abs(rowCenter - centerY);
+        if (dist < minDist) {
+          minDist = dist;
+          closestKey = key;
+        }
+      }
+      return closestKey;
+    };
+
+    const finishDragAndSettle = () => {
+      const curStage = stageRef.current;
+      if (!curStage) return;
+      curStage.classList.remove('list-view__stage--dragging');
+      const closestKey = findClosestEventKey(curStage);
+      if (closestKey) {
+        centerRowByKey(closestKey, 'smooth', true);
+      }
+    };
+
+    const handleMouseMove = (e) => {
+      const drag = dragStateRef.current;
+      const curStage = stageRef.current;
+      if (!drag.down || !curStage) return;
+
+      if (!drag.active) {
+        if (Math.abs(e.clientY - drag.startY) < 6) return;
+        drag.active = true;
+        suppressClickRef.current = true;
+        curStage.classList.add('list-view__stage--dragging');
+        drag.lastY = e.clientY;
+        drag.lastTime = performance.now();
+      }
+
+      e.preventDefault();
+      const now = performance.now();
+      const dy = e.clientY - drag.lastY;
+      const dt = Math.max(4, now - drag.lastTime);
+      curStage.scrollTop -= dy;
+
+      const instantVel = -dy / dt;
+      drag.velocity = drag.velocity * 0.42 + instantVel * 0.58;
+      drag.lastY = e.clientY;
+      drag.lastTime = now;
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+
+      const drag = dragStateRef.current;
+      if (!drag.down) return;
+      const wasActive = drag.active;
+      drag.down = false;
+      drag.active = false;
+      if (!wasActive) return;
+
+      if (suppressClickTimerRef.current) {
+        clearTimeout(suppressClickTimerRef.current);
+      }
+      suppressClickTimerRef.current = setTimeout(() => {
+        suppressClickRef.current = false;
+        suppressClickTimerRef.current = null;
+      }, 80);
+
+      const curStage = stageRef.current;
+      if (!curStage) return;
+
+      const pauseMs = performance.now() - drag.lastTime;
+      if (pauseMs > 90 || Math.abs(drag.velocity) <= 0.08) {
+        drag.velocity = 0;
+        finishDragAndSettle();
+        return;
+      }
+
+      let vel = Math.max(-3.6, Math.min(3.6, drag.velocity));
+      let prevTime = performance.now();
+
+      const stepInertia = () => {
+        const s = stageRef.current;
+        if (!s) {
+          drag.inertiaRaf = 0;
+          return;
+        }
+        const now = performance.now();
+        const dt = Math.min(32, Math.max(4, now - prevTime));
+        prevTime = now;
+
+        const maxScroll = Math.max(0, s.scrollHeight - s.clientHeight);
+        const nextTop = s.scrollTop + vel * dt;
+        s.scrollTop = Math.max(0, Math.min(maxScroll, nextTop));
+        vel *= Math.pow(0.925, dt / 16);
+
+        if (Math.abs(vel) < 0.035 || nextTop <= 0 || nextTop >= maxScroll) {
+          drag.inertiaRaf = 0;
+          drag.velocity = 0;
+          finishDragAndSettle();
+          return;
+        }
+        drag.inertiaRaf = requestAnimationFrame(stepInertia);
+      };
+
+      drag.inertiaRaf = requestAnimationFrame(stepInertia);
+    };
+
+    const handleMouseDown = (e) => {
+      if (e.button !== 0 || !isScrollableStage || eventRows.length <= 1) return;
+      const target = e.target;
+      if (
+        target?.closest &&
+        target.closest('input, textarea, select, button.list-view__step-btn')
+      ) {
+        return;
+      }
+      const rect = stage.getBoundingClientRect();
+      if (e.clientX >= rect.left + stage.clientWidth) return;
+
+      cancelInertia();
+      clearProgrammaticLock();
+
+      const drag = dragStateRef.current;
+      drag.down = true;
+      drag.active = false;
+      drag.startY = e.clientY;
+      drag.lastY = e.clientY;
+      drag.lastTime = performance.now();
+      drag.velocity = 0;
+
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    const handleStageClickCapture = (e) => {
+      if (suppressClickRef.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClickRef.current = false;
+      }
     };
 
     const handleStageWheel = (e) => {
@@ -456,6 +631,8 @@ export default function ListView({
             ? e.deltaY * stage.clientHeight
             : e.deltaY;
       if (dy === 0) return;
+
+      cancelInertia();
 
       const curKey = programmaticScrollRef.current.targetKey || activeEventKeyRef.current;
       const foundIdx = eventRows.findIndex((r) => r.key === curKey);
@@ -500,8 +677,9 @@ export default function ListView({
 
     stage.addEventListener('scroll', scheduleSync, { passive: true });
     stage.addEventListener('wheel', handleStageWheel, { passive: false });
+    stage.addEventListener('mousedown', handleMouseDown);
+    stage.addEventListener('click', handleStageClickCapture, true);
     stage.addEventListener('touchstart', handleUserInterrupt, { passive: true });
-    stage.addEventListener('pointerdown', handleUserInterrupt, { passive: true });
 
     let resizeObserver = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -512,13 +690,19 @@ export default function ListView({
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
       wheelStateRef.current.accum = 0;
+      dragStateRef.current.down = false;
+      dragStateRef.current.active = false;
+      cancelInertia();
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
       stage.removeEventListener('scroll', scheduleSync);
       stage.removeEventListener('wheel', handleStageWheel);
+      stage.removeEventListener('mousedown', handleMouseDown);
+      stage.removeEventListener('click', handleStageClickCapture, true);
       stage.removeEventListener('touchstart', handleUserInterrupt);
-      stage.removeEventListener('pointerdown', handleUserInterrupt);
       if (resizeObserver) resizeObserver.disconnect();
     };
-  }, [eventRows, isScrollableStage, clearProgrammaticLock]);
+  }, [eventRows, isScrollableStage, clearProgrammaticLock, centerRowByKey, cancelInertia]);
 
   // '/' 단축키로 검색창 즉시 포커스 (모달이 열려 있거나 입력 중일 때는 무시)
   useEffect(() => {
@@ -546,9 +730,13 @@ export default function ListView({
       if (todayPingTimerRef.current) {
         clearTimeout(todayPingTimerRef.current);
       }
+      if (suppressClickTimerRef.current) {
+        clearTimeout(suppressClickTimerRef.current);
+      }
+      cancelInertia();
       clearProgrammaticLock();
     };
-  }, [clearProgrammaticLock]);
+  }, [clearProgrammaticLock, cancelInertia]);
 
   function handleExpandPast() {
     if (stageRef.current) {
@@ -695,7 +883,7 @@ export default function ListView({
             )}
             {hiddenPastCount === 0 && pastWindowDays === DEFAULT_PAST_DAYS && (
               <span className="list-view__stage-hint">
-                카드 클릭 시 중앙 포커스 · 재클릭 시 상세 보기
+                휠 1칸 이동 · 드래그 빠른 탐색 · 재클릭 상세 보기
               </span>
             )}
           </div>

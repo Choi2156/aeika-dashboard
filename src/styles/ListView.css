@@ -287,6 +287,23 @@
   justify-content: center;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .list-view__stage--scrollable {
+    cursor: grab;
+  }
+}
+
+.list-view__stage--dragging {
+  scroll-snap-type: none !important;
+  user-select: none;
+  cursor: grabbing !important;
+}
+
+.list-view__stage--dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
 /* ── Timeline connector (vertical line) ───────────────────── */
 .list-view__timeline {
   position: relative;
@@ -1480,11 +1497,7 @@
 
   .list-view__stage {
     padding: 0 8px;
-    scroll-snap-type: y mandatory;
-  }
-
-  .list-view__row {
-    scroll-snap-stop: always;
+    scroll-snap-type: none;
   }
 
   .list-view__stage-fade {
