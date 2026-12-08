@@ -98,6 +98,12 @@
   box-shadow: var(--focus-ring);
 }
 
+[data-theme="light"] .notice-modal-close-btn:hover {
+  background: #ffffff;
+  border-color: rgba(5, 150, 105, 0.45);
+  color: #0f172a;
+}
+
 .notice-modal-body {
   display: flex;
   flex: 1;

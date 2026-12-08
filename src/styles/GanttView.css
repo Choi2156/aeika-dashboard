@@ -151,6 +151,15 @@
   color: #ffffff;
 }
 
+[data-theme="light"] .gantt-quick-nav {
+  background: #f5f8fc;
+}
+
+[data-theme="light"] .gantt-quick-nav__btn:hover {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(5, 150, 105, 0.36);
+}
+
 .gantt-header-timeline-col {
   display: flex;
   flex-direction: column;
@@ -359,6 +368,10 @@
   transform: translateY(-1px);
 }
 
+[data-theme="light"] .gantt-empty-state__btn:hover {
+  color: #ffffff;
+}
+
 .gantt-row-game {
   display: flex;
   align-items: center;
@@ -507,6 +520,21 @@
   border-color: rgba(239, 68, 68, 0.45);
   color: #f87171;
   background: rgba(239, 68, 68, 0.12);
+}
+
+[data-theme="light"] .gantt-game-link-btn,
+[data-theme="light"] .gantt-game-youtube-btn {
+  background: #ffffff;
+  border-color: var(--border-primary);
+  color: #475569;
+}
+
+[data-theme="light"] .gantt-game-link-btn:hover {
+  color: #047857;
+}
+
+[data-theme="light"] .gantt-game-youtube-btn:hover {
+  color: #dc2626;
 }
 
 /* Cells & Bars */
@@ -873,6 +901,10 @@
   border: 1px solid var(--border-primary);
 }
 
+[data-theme="light"] .gantt-hover-tooltip__ver {
+  color: var(--text-primary);
+}
+
 .gantt-hover-tooltip__type {
   font-size: 0.63rem;
   font-weight: 600;
@@ -1129,6 +1161,25 @@
   background: rgba(225, 29, 72, 0.12);
   border-color: rgba(225, 29, 72, 0.4);
   color: #be123c;
+}
+
+[data-theme="light"] .gantt-mobile-btn,
+[data-theme="light"] .gantt-focus-btn {
+  background: #ffffff;
+}
+
+[data-theme="light"] .gantt-mobile-btn.is-today {
+  background: rgba(5, 150, 105, 0.12);
+  border-color: rgba(5, 150, 105, 0.42);
+  color: #047857;
+}
+
+[data-theme="light"] .gantt-zoom-toggle {
+  background: #e2eaf4;
+}
+
+[data-theme="light"] .gantt-zoom-btn {
+  color: #475569;
 }
 
 /* Mobile Layout (applies in both Portrait & Landscape Phone) */
@@ -1459,6 +1510,19 @@ body.gantt-focus-active .view-stage {
 
 [data-theme="light"] .media-station__header {
   background: var(--bg-tertiary);
+}
+
+[data-theme="light"] .media-station__tab:hover {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: var(--border-primary);
+  color: #0f172a;
+}
+
+[data-theme="light"] .media-station__tab.is-active {
+  background: #ffffff;
+  border-color: rgba(5, 150, 105, 0.34);
+  color: #0f172a;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .media-station__tabs {
@@ -2215,6 +2279,22 @@ body.gantt-focus-active .view-stage {
 
 [data-theme="light"] .shorts-dot:hover {
   background: rgba(15, 23, 42, 0.55);
+}
+
+[data-theme="light"] .media-station__page-btn,
+[data-theme="light"] .shorts-station__shuffle-btn,
+[data-theme="light"] .shorts-station__channel-btn,
+[data-theme="light"] .shorts-hud-bar__arrow {
+  background: #ffffff;
+}
+
+[data-theme="light"] .media-station__page-btn:hover,
+[data-theme="light"] .shorts-station__shuffle-btn:hover,
+[data-theme="light"] .shorts-station__channel-btn:hover,
+[data-theme="light"] .shorts-hud-bar__arrow:hover {
+  background: #f8fafc;
+  border-color: rgba(5, 150, 105, 0.42);
+  color: #047857;
 }
 
 @media (max-width: 768px) {

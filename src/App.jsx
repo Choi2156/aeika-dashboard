@@ -436,24 +436,22 @@ export default function App() {
               </div>
             </SectionErrorBoundary>
 
-            {(currentView === 'gantt' || currentView === 'calendar') && (
-              <SectionErrorBoundary
-                sectionName="GanttBottomLayout"
-                sectionTitle="추천 미디어 및 공지사항 영역을 불러오는 중 문제가 발생했습니다."
-                resetKey={Object.values(activeGames).join('')}
-              >
-                <GanttBottomLayout
-                  events={events}
-                  gamesConfig={gamesConfig}
-                  activeGames={activeGames}
-                  onEventClick={handleEventClick}
-                  recommendedVideos={recommendedVideos}
-                  notices={notices}
-                  onOpenNotice={handleOpenNotice}
-                  isMobile={isMobile}
-                />
-              </SectionErrorBoundary>
-            )}
+            <SectionErrorBoundary
+              sectionName="GanttBottomLayout"
+              sectionTitle="추천 미디어 및 공지사항 영역을 불러오는 중 문제가 발생했습니다."
+              resetKey={Object.values(activeGames).join('')}
+            >
+              <GanttBottomLayout
+                events={events}
+                gamesConfig={gamesConfig}
+                activeGames={activeGames}
+                onEventClick={handleEventClick}
+                recommendedVideos={recommendedVideos}
+                notices={notices}
+                onOpenNotice={handleOpenNotice}
+                isMobile={isMobile}
+              />
+            </SectionErrorBoundary>
           </div>
         )}
       </main>

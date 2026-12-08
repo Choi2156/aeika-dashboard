@@ -94,7 +94,8 @@
 }
 
 [data-theme="light"] .game-filter-bar__control-btn {
-  background: var(--bg-tertiary);
+  background: #f5f8fc;
+  color: var(--text-secondary);
 }
 
 .game-filter-bar__control-btn:hover {
@@ -106,7 +107,9 @@
 }
 
 [data-theme="light"] .game-filter-bar__control-btn:hover {
+  background: #ffffff;
   border-color: rgba(5, 150, 105, 0.44);
+  color: var(--text-primary);
   box-shadow: var(--shadow-sm), 0 0 0 1px rgba(5, 150, 105, 0.1);
 }
 
@@ -131,11 +134,17 @@
   color: #07090f;
 }
 
-[data-theme="light"] .game-filter-bar__control-btn--active,
+[data-theme="light"] .game-filter-bar__control-btn--active {
+  background: rgba(5, 150, 105, 0.14);
+  color: #065f46;
+  border-color: rgba(5, 150, 105, 0.48);
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.1);
+}
+
 [data-theme="light"] .game-filter-bar__control-btn--active:hover {
-  background: #0f172a;
-  color: #ffffff;
-  border-color: #0f172a;
+  background: rgba(5, 150, 105, 0.22);
+  color: #064e3b;
+  border-color: #059669;
 }
 
 .game-filter-bar__count {
@@ -208,6 +217,11 @@
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
 }
 
+[data-theme="light"] .game-filter-btn--active:hover {
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
 .game-filter-btn--inactive {
   opacity: 0.42;
   filter: grayscale(0.85);
@@ -216,7 +230,8 @@
 }
 
 [data-theme="light"] .game-filter-btn--inactive {
-  background: var(--bg-tertiary);
+  background: #e5ecf5;
+  opacity: 0.56;
 }
 
 .game-filter-btn--inactive:hover {
@@ -359,7 +374,7 @@
 }
 
 [data-theme="light"] .control-bar__today-btn {
-  background: var(--bg-tertiary);
+  background: #f5f8fc;
 }
 
 .control-bar__today-btn:hover {
@@ -371,6 +386,7 @@
 }
 
 [data-theme="light"] .control-bar__today-btn:hover {
+  background: #ffffff;
   border-color: rgba(5, 150, 105, 0.44);
   box-shadow: var(--shadow-sm), 0 0 0 1px rgba(5, 150, 105, 0.1);
 }
@@ -691,6 +707,9 @@
   font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.02em;
+  background: rgba(7, 9, 15, 0.52);
+  border: 1px solid rgba(var(--badge-rgb, 110, 231, 183), 0.45);
+  color: var(--badge-color, #6fe0b6);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
@@ -963,13 +982,31 @@
   background: linear-gradient(135deg, #eff4fa 0%, #f5f8fc 100%);
 }
 
+[data-theme="light"] .live-banner-board:hover {
+  border-color: rgba(5, 150, 105, 0.38);
+}
+
 [data-theme="light"] .live-banner-board::after {
   box-shadow: inset 2px 0 0 #eff4fa, inset -2px 0 0 #f5f8fc;
 }
 
 [data-theme="light"] .live-banner-game-badge {
   background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.16);
   color: #0f172a !important;
+}
+
+[data-theme="light"] .live-banner-badge {
+  background: rgba(var(--badge-rgb, 5, 150, 105), 0.18);
+  border-color: rgba(var(--badge-rgb, 5, 150, 105), 0.62);
+  color: #0f172a;
+  box-shadow: none;
+}
+
+[data-theme="light"] .live-banner-copyright-label {
+  background: rgba(255, 255, 255, 0.84);
+  color: #334155;
+  border-color: rgba(15, 23, 42, 0.14);
 }
 
 [data-theme="light"] .live-banner-type-pill {
@@ -984,7 +1021,37 @@
 }
 
 [data-theme="light"] .live-banner-hud {
-  background: rgba(15, 23, 42, 0.78);
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+}
+
+[data-theme="light"] .live-banner-hud__arrow {
+  background: rgba(15, 23, 42, 0.06);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #1e293b;
+}
+
+[data-theme="light"] .live-banner-hud__arrow:hover {
+  background: rgba(15, 23, 42, 0.14);
+  border-color: rgba(15, 23, 42, 0.28);
+  color: #0f172a;
+}
+
+[data-theme="light"] .live-banner-hud__counter {
+  color: #334155;
+}
+
+[data-theme="light"] .live-banner-dot {
+  background: rgba(15, 23, 42, 0.22);
+}
+
+[data-theme="light"] .live-banner-dot:hover {
+  background: rgba(15, 23, 42, 0.44);
+}
+
+[data-theme="light"] .live-banner-dot--active {
+  background: rgba(15, 23, 42, 0.16);
 }
 
 [data-theme="light"] .live-banner-progress {
@@ -1180,6 +1247,12 @@
   transform: translateY(-1px);
 }
 
+[data-theme="light"] .modal-close-btn:hover {
+  border-color: rgba(5, 150, 105, 0.48);
+  background: #ffffff;
+  color: #0f172a;
+}
+
 .modal-close-btn:active {
   transform: scale(0.94);
 }
@@ -1270,6 +1343,24 @@
   background: rgba(245, 158, 11, 0.14);
   color: #fcd34d;
   border-color: rgba(245, 158, 11, 0.35);
+}
+
+[data-theme="light"] .detail-dday-badge--today {
+  background: #ffe4e6;
+  color: #be123c;
+  border-color: #fda4af;
+}
+
+[data-theme="light"] .detail-dday-badge--live {
+  background: #d1fae5;
+  color: #047857;
+  border-color: #6ee7b7;
+}
+
+[data-theme="light"] .detail-dday-badge--upcoming {
+  background: #fef3c7;
+  color: #b45309;
+  border-color: #fcd34d;
 }
 
 .badge-dday--ended,
@@ -1597,8 +1688,9 @@
 
 [data-theme="light"] .modal-link-btn,
 [data-theme="light"] .guide-confirm-btn {
-  background: #0f172a;
+  background: #059669;
   color: #ffffff;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.24);
 }
 
 .modal-link-btn:hover,
@@ -1610,7 +1702,7 @@
 
 [data-theme="light"] .modal-link-btn:hover,
 [data-theme="light"] .guide-confirm-btn:hover {
-  background: #1e293b;
+  background: #047857;
 }
 
 .modal-link-btn:active,
@@ -1803,6 +1895,19 @@
 .guide-install-inline-btn:hover {
   background: rgba(56, 189, 248, 0.28);
   transform: translateY(-1px);
+}
+
+[data-theme="light"] .install-prompt-banner__btn,
+[data-theme="light"] .guide-install-inline-btn {
+  background: rgba(2, 132, 199, 0.12);
+  border-color: rgba(2, 132, 199, 0.42);
+  color: #0369a1;
+}
+
+[data-theme="light"] .install-prompt-banner__btn:hover,
+[data-theme="light"] .guide-install-inline-btn:hover {
+  background: rgba(2, 132, 199, 0.2);
+  color: #075985;
 }
 
 .guide-install-inline-btn {
@@ -2030,8 +2135,14 @@
   box-shadow: var(--focus-ring);
 }
 
+[data-theme="light"] .footer-license-trigger-btn,
+[data-theme="light"] .footer-social-btn {
+  background: #f5f8fc;
+}
+
 [data-theme="light"] .footer-license-trigger-btn:hover,
 [data-theme="light"] .footer-social-btn:hover {
+  background: #ffffff;
   border-color: rgba(5, 150, 105, 0.44);
   box-shadow: var(--shadow-sm), 0 0 0 1px rgba(5, 150, 105, 0.09);
 }

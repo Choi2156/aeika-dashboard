@@ -407,8 +407,8 @@ export default function LiveBannerBoard({ events, gamesConfig, activeGames, onEv
                   <div
                     className="live-banner-badge"
                     style={{
-                      borderColor: `rgba(${hexToRgb(color)}, 0.45)`,
-                      color: color,
+                      '--badge-color': color,
+                      '--badge-rgb': hexToRgb(color),
                     }}
                   >
                     {actionIcon}

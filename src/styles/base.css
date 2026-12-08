@@ -427,7 +427,13 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .header__notice-inline {
-  background: #f1f5f9;
+  background: #f5f8fc;
+}
+
+[data-theme="light"] .header__notice-inline:hover {
+  border-color: rgba(5, 150, 105, 0.44);
+  background: rgba(5, 150, 105, 0.08);
+  color: #0f172a;
 }
 
 .header__notice-inline:hover {
@@ -502,7 +508,7 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .header__ghost-btn {
-  background: var(--bg-tertiary);
+  background: #f5f8fc;
 }
 
 .header__ghost-btn:hover {
@@ -514,7 +520,7 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .header__ghost-btn:hover {
-  background: var(--bg-elevated);
+  background: #ffffff;
   border-color: rgba(5, 150, 105, 0.45);
   box-shadow: var(--shadow-sm), 0 0 0 1px rgba(5, 150, 105, 0.1);
 }
@@ -785,7 +791,8 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .view-switcher {
-  background: #e2e8f0;
+  background: #dde5f0;
+  border-color: rgba(15, 23, 42, 0.1);
   box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
@@ -804,8 +811,9 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .view-switcher__glider {
-  background: #0f172a;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+  background: #ffffff;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.06);
 }
 
 .view-switcher__btn {
@@ -827,8 +835,16 @@ body[data-theme="light"] {
   white-space: nowrap;
 }
 
+[data-theme="light"] .view-switcher__btn {
+  color: #475569;
+}
+
 .view-switcher__btn:hover {
   color: var(--text-primary);
+}
+
+[data-theme="light"] .view-switcher__btn:hover {
+  color: #0f172a;
 }
 
 .view-switcher__btn:active {
@@ -851,7 +867,7 @@ body[data-theme="light"] {
 
 [data-theme="light"] .view-switcher__btn--active,
 [data-theme="light"] .view-switcher__btn--active:hover {
-  color: #ffffff;
+  color: #065f46;
 }
 
 /* Fallback when glider hasn't measured yet */
@@ -861,8 +877,10 @@ body[data-theme="light"] {
 }
 
 [data-theme="light"] .view-switcher:not(.has-glider) .view-switcher__btn--active {
-  background: #0f172a;
-  color: #ffffff;
+  background: #ffffff;
+  color: #065f46;
+  border: 1px solid rgba(5, 150, 105, 0.28);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
 }
 
 .view-switcher__btn--icon-only {

@@ -37,6 +37,11 @@
   box-shadow: var(--shadow-sm);
 }
 
+[data-theme="light"] .notice-ticker-banner:hover .notice-ticker-banner__inner {
+  background: #ffffff;
+  border-color: rgba(5, 150, 105, 0.42);
+}
+
 .notice-ticker-banner:active .notice-ticker-banner__inner {
   transform: translateY(0) scale(0.996);
 }

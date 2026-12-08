@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { History, ChevronDown, RotateCcw, Search, X, AlertTriangle } from 'lucide-react';
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from 'react';
+import { History, ChevronUp, ChevronDown, RotateCcw, Search, X, AlertTriangle } from 'lucide-react';
 import {
   getCleanSummaryText,
   cleanEventDisplayTitle,
@@ -54,10 +54,11 @@ function getCardStatusPill(event, todayStr) {
 }
 
 /**
- * ListView v1.3.0 — Deep Violet-Indigo 수직 타임라인 + 우측 48% 그라데이션 일러스트 카드
- * - 상단 1줄 컨트롤 바 ([지난 일정 불러오기 (N건)] + 컴팩트 검색창)
- * - 좌측 수직 타임라인 축 + 게임 컬러 원형 노드 + 날짜(11/12 (목), 20:00)
- * - 카드 헤더: 게임 배지 + 버전(v3.8) + 유형 배지(버전 업데이트/후반 픽업/특별 방송/오프라인) + 확정/예상 + D-Day 상태 필(TODAY, D-3, 진행 중)
+ * ListView v2.0.0 — Unified Bounded Vertical Cover-Flow Timeline
+ * - 간트·캘린더와 동일한 상단 고정 높이 글래스 스테이지 + 하단 허브 통합 구조
+ * - 브라우저 전체 스크롤 대신 스테이지 내부 스크롤로 TODAY(또는 가장 임박한 일정) 중앙 배치
+ * - 비중앙 카드 클릭 시 중앙 포커스 이동, 중앙 카드 클릭 시 상세 모달 열기
+ * - 모바일(<=640px)에서는 좌측 날짜열을 숨기고 카드 헤더 인라인 날짜 칩으로 단순화
  */
 const DEFAULT_PAST_DAYS = 14;
 const PAST_STEP_DAYS = 30;
@@ -71,6 +72,22 @@ function shiftDateStr(dateStr, deltaDays) {
   return `${y}-${m}-${day}`;
 }
 
+function getOffsetTopWithin(el, ancestor) {
+  let offset = 0;
+  let cur = el;
+  while (cur && cur !== ancestor) {
+    offset += cur.offsetTop || 0;
+    cur = cur.offsetParent;
+  }
+  return offset;
+}
+
+const SUPPORTS_NATIVE_SCROLL_TIMELINE =
+  typeof window !== 'undefined' &&
+  typeof CSS !== 'undefined' &&
+  typeof CSS.supports === 'function' &&
+  CSS.supports('(animation-timeline: view()) and (animation-range: entry)');
+
 export default function ListView({
   events,
   gamesConfig,
@@ -79,14 +96,30 @@ export default function ListView({
   jumpTodayTrigger,
 }) {
   const containerRef = useRef(null);
+  const stageRef = useRef(null);
   const searchInputRef = useRef(null);
+  const rowRefsMap = useRef(new Map());
   const focusTimerRef = useRef(null);
   const todayPingTimerRef = useRef(null);
+  const programmaticScrollRef = useRef({ targetKey: null, timer: null });
+  const pendingPastScrollRef = useRef(null);
+  const hasInitializedRef = useRef(false);
+  const prevSearchRef = useRef('');
+
   // 탭 전환 후 복귀 시 초기 상태(14일)로 자연 복원되도록 비영구 로컬 상태로만 관리
   const [pastWindowDays, setPastWindowDays] = useState(DEFAULT_PAST_DAYS);
   const [searchQuery, setSearchQuery] = useState('');
   const [focusedDate, setFocusedDate] = useState(null);
   const [isTodayPing, setIsTodayPing] = useState(false);
+  const [activeEventKey, setActiveEventKey] = useState(null);
+
+  const setRowRef = useCallback((key, el) => {
+    if (el) {
+      rowRefsMap.current.set(key, el);
+    } else {
+      rowRefsMap.current.delete(key);
+    }
+  }, []);
 
   const renderHighlightedTitle = (text, query) => {
     const q = query.trim();
@@ -220,23 +253,215 @@ export default function ListView({
     return result;
   }, [visibleEvents, todayStr, todayHasEvents, hiddenPastCount, searchQuery]);
 
-  // 진입 시 및 [오늘] 버튼 클릭 시 TODAY 지점으로 스크롤 포커싱
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (!containerRef.current) return;
-      const target = containerRef.current.querySelector('.scroll-target-today');
-      if (target) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (jumpTodayTrigger > 0) {
-          setIsTodayPing(false);
-          requestAnimationFrame(() => setIsTodayPing(true));
-          if (todayPingTimerRef.current) clearTimeout(todayPingTimerRef.current);
-          todayPingTimerRef.current = setTimeout(() => setIsTodayPing(false), 780);
+  const eventRows = useMemo(
+    () => rows.filter((r) => r.type === 'event'),
+    [rows]
+  );
+
+  const isScrollableStage = eventRows.length > 1;
+
+  const defaultFocusKey = useMemo(() => {
+    if (eventRows.length === 0) return null;
+    const todayMatch = eventRows.find((r) => r.isToday);
+    if (todayMatch) return todayMatch.key;
+    const upcomingMatch = eventRows.find((r) => (r.event?.date || '') > todayStr);
+    if (upcomingMatch) return upcomingMatch.key;
+    return eventRows[eventRows.length - 1]?.key || null;
+  }, [eventRows, todayStr]);
+
+  const activeEventIndex = useMemo(
+    () => eventRows.findIndex((r) => r.key === activeEventKey),
+    [eventRows, activeEventKey]
+  );
+
+  const clearProgrammaticLock = useCallback(() => {
+    if (programmaticScrollRef.current.timer) {
+      clearTimeout(programmaticScrollRef.current.timer);
+      programmaticScrollRef.current.timer = null;
+    }
+    programmaticScrollRef.current.targetKey = null;
+  }, []);
+
+  const centerRowByKey = useCallback(
+    (rowKey, behavior = 'smooth', lockActive = true) => {
+      const stage = stageRef.current;
+      const rowEl = rowKey ? rowRefsMap.current.get(rowKey) : null;
+      if (!stage || !rowEl) return;
+
+      const rowTop = getOffsetTopWithin(rowEl, stage);
+      const targetTop = rowTop + rowEl.offsetHeight / 2 - stage.clientHeight / 2;
+      const maxTop = Math.max(0, stage.scrollHeight - stage.clientHeight);
+      const clamped = Math.max(0, Math.min(maxTop, targetTop));
+
+      if (lockActive) {
+        setActiveEventKey(rowKey);
+        clearProgrammaticLock();
+        if (behavior === 'smooth') {
+          programmaticScrollRef.current.targetKey = rowKey;
+          programmaticScrollRef.current.timer = setTimeout(() => {
+            programmaticScrollRef.current.targetKey = null;
+            programmaticScrollRef.current.timer = null;
+          }, 480);
         }
       }
-    }, 120);
-    return () => clearTimeout(timer);
-  }, [jumpTodayTrigger]);
+
+      if (behavior === 'auto') {
+        stage.scrollTop = clamped;
+      } else {
+        stage.scrollTo({ top: clamped, behavior });
+      }
+    },
+    [clearProgrammaticLock]
+  );
+
+  // 1. 최초 진입 시 TODAY(또는 가장 임박한 일정)를 스테이지 정중앙에 즉시(무점프) 배치
+  useLayoutEffect(() => {
+    if (!hasInitializedRef.current && eventRows.length > 0 && defaultFocusKey) {
+      centerRowByKey(defaultFocusKey, 'auto', true);
+      hasInitializedRef.current = true;
+    }
+  }, [eventRows.length, defaultFocusKey, centerRowByKey]);
+
+  // 2. '이전 30일 일정 더 보기' 클릭 시 현재 보던 위치 유지 (상단 추가 높이만큼 스크롤 보정)
+  useLayoutEffect(() => {
+    const pending = pendingPastScrollRef.current;
+    const stage = stageRef.current;
+    if (pending && stage) {
+      const delta = stage.scrollHeight - pending.prevScrollHeight;
+      stage.scrollTop = pending.prevScrollTop + delta;
+      pendingPastScrollRef.current = null;
+    }
+  }, [pastWindowDays, rows.length]);
+
+  // 3. 검색어·필터 변경 시 포커스 동기화
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    const prevTrimmed = prevSearchRef.current;
+
+    if (trimmed && trimmed !== prevTrimmed && eventRows.length > 0) {
+      centerRowByKey(eventRows[0].key, 'auto', true);
+    } else if (!trimmed && prevTrimmed && defaultFocusKey) {
+      centerRowByKey(defaultFocusKey, 'smooth', true);
+    } else if (
+      eventRows.length > 0 &&
+      (!activeEventKey || !eventRows.some((r) => r.key === activeEventKey))
+    ) {
+      if (defaultFocusKey) {
+        centerRowByKey(defaultFocusKey, 'auto', true);
+      }
+    } else if (eventRows.length === 0 && activeEventKey !== null) {
+      setActiveEventKey(null);
+    }
+
+    prevSearchRef.current = trimmed;
+  }, [rows, eventRows, searchQuery, activeEventKey, defaultFocusKey, centerRowByKey]);
+
+  // 4. 헤더 [오늘] 버튼 클릭 시에만 부드럽게 TODAY / 임박 일정으로 중앙 이동 + 핑 하이라이트
+  useEffect(() => {
+    if (!jumpTodayTrigger) return;
+    if (!defaultFocusKey) return;
+
+    centerRowByKey(defaultFocusKey, 'smooth', true);
+    setIsTodayPing(false);
+    const rafId = requestAnimationFrame(() => setIsTodayPing(true));
+    if (todayPingTimerRef.current) clearTimeout(todayPingTimerRef.current);
+    todayPingTimerRef.current = setTimeout(() => setIsTodayPing(false), 780);
+
+    return () => cancelAnimationFrame(rafId);
+  }, [jumpTodayTrigger, defaultFocusKey, centerRowByKey]);
+
+  // 5. 스테이지 스크롤/리사이즈에 따른 중앙 포커스 인덱스 추적 + 미지원 브라우저 폴백
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return undefined;
+
+    let rafId = 0;
+
+    const syncStageFocus = () => {
+      rafId = 0;
+      const curStage = stageRef.current;
+      if (!curStage || eventRows.length === 0) return;
+
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const shouldComputeFallback =
+        !SUPPORTS_NATIVE_SCROLL_TIMELINE && !prefersReducedMotion;
+
+      const centerY = curStage.scrollTop + curStage.clientHeight / 2;
+      let closestKey = null;
+      let minDist = Infinity;
+
+      for (let i = 0; i < eventRows.length; i++) {
+        const key = eventRows[i].key;
+        const rowEl = rowRefsMap.current.get(key);
+        if (!rowEl) continue;
+
+        const rowTop = getOffsetTopWithin(rowEl, curStage);
+        const rowCenter = rowTop + rowEl.offsetHeight / 2;
+        const dist = Math.abs(rowCenter - centerY);
+
+        if (dist < minDist) {
+          minDist = dist;
+          closestKey = key;
+        }
+
+        if (shouldComputeFallback) {
+          if (isScrollableStage) {
+            const norm = Math.min(
+              2.2,
+              dist / Math.max(88, rowEl.offsetHeight + 10)
+            );
+            const scale = Math.max(0.84, 1 - norm * 0.068).toFixed(3);
+            const opacity = Math.max(0.28, 1 - norm * 0.32).toFixed(3);
+            rowEl.style.setProperty('--cf-fallback-scale', scale);
+            rowEl.style.setProperty('--cf-fallback-opacity', opacity);
+          } else {
+            rowEl.style.removeProperty('--cf-fallback-scale');
+            rowEl.style.removeProperty('--cf-fallback-opacity');
+          }
+        } else {
+          rowEl.style.removeProperty('--cf-fallback-scale');
+          rowEl.style.removeProperty('--cf-fallback-opacity');
+        }
+      }
+
+      if (!programmaticScrollRef.current.targetKey && closestKey) {
+        setActiveEventKey((prev) => (prev === closestKey ? prev : closestKey));
+      }
+    };
+
+    const scheduleSync = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(syncStageFocus);
+      }
+    };
+
+    const handleUserInterrupt = () => {
+      clearProgrammaticLock();
+    };
+
+    syncStageFocus();
+
+    stage.addEventListener('scroll', scheduleSync, { passive: true });
+    stage.addEventListener('wheel', handleUserInterrupt, { passive: true });
+    stage.addEventListener('touchstart', handleUserInterrupt, { passive: true });
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(scheduleSync);
+      resizeObserver.observe(stage);
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      stage.removeEventListener('scroll', scheduleSync);
+      stage.removeEventListener('wheel', handleUserInterrupt);
+      stage.removeEventListener('touchstart', handleUserInterrupt);
+      if (resizeObserver) resizeObserver.disconnect();
+    };
+  }, [eventRows, isScrollableStage, clearProgrammaticLock]);
 
   // '/' 단축키로 검색창 즉시 포커스 (모달이 열려 있거나 입력 중일 때는 무시)
   useEffect(() => {
@@ -264,16 +489,30 @@ export default function ListView({
       if (todayPingTimerRef.current) {
         clearTimeout(todayPingTimerRef.current);
       }
+      clearProgrammaticLock();
     };
-  }, []);
+  }, [clearProgrammaticLock]);
+
+  function handleExpandPast() {
+    if (stageRef.current) {
+      pendingPastScrollRef.current = {
+        prevScrollHeight: stageRef.current.scrollHeight,
+        prevScrollTop: stageRef.current.scrollTop,
+      };
+    }
+    setPastWindowDays((prev) => prev + PAST_STEP_DAYS);
+  }
+
+  function handleResetPast() {
+    pendingPastScrollRef.current = null;
+    setPastWindowDays(DEFAULT_PAST_DAYS);
+  }
 
   function handleDateAnchorClick(dateStr) {
-    if (!dateStr || !containerRef.current) return;
-    const target = containerRef.current.querySelector(
-      `.list-view__row[data-date="${dateStr}"]`
-    );
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!dateStr) return;
+    const targetRow = eventRows.find((r) => r.event?.date === dateStr);
+    if (targetRow) {
+      centerRowByKey(targetRow.key, 'smooth', true);
     }
     setFocusedDate(dateStr);
     if (focusTimerRef.current) {
@@ -282,6 +521,46 @@ export default function ListView({
     focusTimerRef.current = setTimeout(() => {
       setFocusedDate(null);
     }, 1450);
+  }
+
+  function handleCardClick(row, displayTypeName) {
+    if (row.key === activeEventKey || eventRows.length <= 1) {
+      if (onEventClick) {
+        onEventClick(row.event, displayTypeName, 'list');
+      }
+      return;
+    }
+    centerRowByKey(row.key, 'smooth', true);
+  }
+
+  function handleStep(delta) {
+    if (eventRows.length === 0) return;
+    const baseIdx = activeEventIndex === -1 ? 0 : activeEventIndex;
+    const nextIdx = Math.max(0, Math.min(eventRows.length - 1, baseIdx + delta));
+    const nextRow = eventRows[nextIdx];
+    if (nextRow) {
+      centerRowByKey(nextRow.key, 'smooth', true);
+    }
+  }
+
+  function handleStageKeyDown(e) {
+    const tag = e.target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (eventRows.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      handleStep(1);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      handleStep(-1);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      centerRowByKey(eventRows[0].key, 'smooth', true);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      centerRowByKey(eventRows[eventRows.length - 1].key, 'smooth', true);
+    }
   }
 
   function getDateParts(dateStr) {
@@ -329,324 +608,427 @@ export default function ListView({
 
   return (
     <div className="list-view" ref={containerRef}>
-      {/* 상단 1줄 컨트롤 바: [지난 일정 불러오기] 토글 + 컴팩트 검색창 */}
-      <div className="list-view__top-controls">
-        <div className="list-view__top-left">
-          {hiddenPastCount > 0 && (
-            <button
-              type="button"
-              className={`list-view__past-btn ${pastWindowDays > DEFAULT_PAST_DAYS ? 'is-open' : ''}`}
-              onClick={() => setPastWindowDays((prev) => prev + PAST_STEP_DAYS)}
-            >
-              <History size={13} />
-              <span>{`이전 ${PAST_STEP_DAYS}일 일정 더 보기 (${hiddenPastCount}건)`}</span>
-              <ChevronDown size={13} />
-            </button>
-          )}
-          {pastWindowDays > DEFAULT_PAST_DAYS && (
-            <button
-              type="button"
-              className="list-view__past-reset-btn"
-              onClick={() => setPastWindowDays(DEFAULT_PAST_DAYS)}
-              title={`기본 범위(최근 ${DEFAULT_PAST_DAYS}일)로 되돌리기`}
-            >
-              <RotateCcw size={12} />
-              <span>기본 범위로</span>
-            </button>
-          )}
-        </div>
-
-        <div className="list-view__search-box">
-          <Search size={13} className="list-view__search-icon" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            className="list-view__search-input"
-            placeholder="캐릭터, 버전, 일정명 검색... ( / )"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && searchQuery) {
-                e.stopPropagation();
-                setSearchQuery('');
-              }
-            }}
-            aria-label="일정 검색"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              className="list-view__search-clear"
-              onClick={() => setSearchQuery('')}
-              aria-label="검색어 지우기"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 타임라인 본문 */}
-      {rows.length === 0 ? (
-        <div className="list-view__empty">
-          <div className="list-view__empty-icon">📅</div>
-          <div className="list-view__empty-text">표시할 일정이 없습니다</div>
-        </div>
-      ) : (
-        <div className="list-view__timeline">
-          {rows.map((row, idx) => {
-            if (row.type === 'service-start-marker') {
-              return (
-                <div
-                  key={row.key || 'service-start-marker'}
-                  className="list-view__service-start"
-                >
-                  <div className="list-view__service-start-left">
-                    <div className="list-view__service-start-dot" />
-                  </div>
-                  <div className="list-view__service-start-right">
-                    <div className="list-view__service-start-bar">
-                      <span className="list-view__service-start-date">~ 2026.04.16</span>
-                      <span className="list-view__service-start-label">서비스 개시 전</span>
-                      <div className="list-view__service-start-line" />
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            if (row.type === 'today-marker') {
-              return (
-                <div
-                  key={row.key || `today-marker-${idx}`}
-                  className="list-view__today-marker scroll-target-today"
-                >
-                  <div className="list-view__today-marker-left">
-                    <div className="list-view__today-marker-dot" />
-                  </div>
-                  <div className="list-view__today-marker-right">
-                    <div
-                      className={`list-view__today-marker-card${
-                        isTodayPing ? ' list-view__today-marker-card--ping' : ''
-                      }`}
-                    >
-                      <span className="list-view__today-marker-label">TODAY</span>
-                      <span className="list-view__today-marker-date">
-                        {formatDisplayDate(todayStr, true)}
-                      </span>
-                      <div className="list-view__today-marker-line" />
-                    </div>
-                  </div>
-                </div>
-              );
-            }
-
-            const { event, isDuplicateDate, isToday } = row;
-            const displayTypeName = getDisplayTypeName(event.type);
-            const typeModifier = TYPE_BADGE_MODIFIERS[event.type] || 'update';
-            const imgSrc = getImageSrc(event);
-            const gameTheme = getGameTheme(event.game);
-            const hasWarning = hasScheduleWarning(event);
-            const warningInfo = hasWarning
-              ? extractWarningSummary(event.details || event.detail, event.warning_note, 90)
-              : null;
-            const cleanDetail = getCleanSummaryText(event.details || event.detail, 130);
-            const statusPill = getCardStatusPill(event, todayStr);
-            const versionLabel = formatEventVersion(event.version);
-            const { shortDate, weekday } = getDateParts(event.date);
-            const formattedTime = formatTime(event.time);
-            const isDateFocused = focusedDate === event.date;
-
-            return (
-              <div
-                key={row.key || `${event.game}-${event.type}-${event.date}-${idx}`}
-                data-date={event.date || ''}
-                className={[
-                  'list-view__row',
-                  isToday ? 'list-view__row--today scroll-target-today' : '',
-                  isToday && isTodayPing ? 'list-view__row--today-ping' : '',
-                  isDateFocused ? 'list-view__row--date-focused' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')}
-                style={{ '--row-idx': Math.min(idx, 12) }}
+      <div className="list-view__stage-shell">
+        {/* 상단 통합 컨트롤 헤더: 지난 일정 확장 + 검색창 + 커버플로우 스텝 네비게이션 */}
+        <div className="list-view__top-controls">
+          <div className="list-view__top-left">
+            {hiddenPastCount > 0 && (
+              <button
+                type="button"
+                className={`list-view__past-btn ${pastWindowDays > DEFAULT_PAST_DAYS ? 'is-open' : ''}`}
+                onClick={handleExpandPast}
               >
-                {/* 좌측 타임라인 축: 캡슐형 날짜 칩(11/12 + 목·20:00) 또는 동일 날짜 서브 노드 */}
-                <div className="list-view__left">
-                  {!isDuplicateDate ? (
-                    <>
-                      <button
-                        type="button"
-                        className={`list-view__date-chip ${
-                          isToday ? 'list-view__date-chip--today' : ''
-                        }`}
-                        onClick={() => handleDateAnchorClick(event.date)}
-                        aria-label={`${shortDate} (${weekday}) 일정 화면 중앙으로 이동`}
-                        title="클릭 시 해당 날짜 일정을 화면 중앙으로 이동"
-                      >
-                        <span className="list-view__date-num">{shortDate}</span>
-                        <span className="list-view__date-sub">
-                          <span className="list-view__date-weekday">{weekday}</span>
-                          {formattedTime && (
-                            <>
-                              <span className="list-view__date-sep" aria-hidden="true">·</span>
-                              <span className="list-view__date-time">{formattedTime}</span>
-                            </>
-                          )}
-                        </span>
-                      </button>
+                <History size={13} />
+                <span>{`이전 ${PAST_STEP_DAYS}일 일정 더 보기 (${hiddenPastCount}건)`}</span>
+                <ChevronDown size={13} />
+              </button>
+            )}
+            {pastWindowDays > DEFAULT_PAST_DAYS && (
+              <button
+                type="button"
+                className="list-view__past-reset-btn"
+                onClick={handleResetPast}
+                title={`기본 범위(최근 ${DEFAULT_PAST_DAYS}일)로 되돌리기`}
+              >
+                <RotateCcw size={12} />
+                <span>기본 범위로</span>
+              </button>
+            )}
+            {hiddenPastCount === 0 && pastWindowDays === DEFAULT_PAST_DAYS && (
+              <span className="list-view__stage-hint">
+                카드 클릭 시 중앙 포커스 · 재클릭 시 상세 보기
+              </span>
+            )}
+          </div>
+
+          <div className="list-view__top-right">
+            <div className="list-view__search-box">
+              <Search size={13} className="list-view__search-icon" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                className="list-view__search-input"
+                placeholder="캐릭터, 버전, 일정명 검색... ( / )"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && searchQuery) {
+                    e.stopPropagation();
+                    setSearchQuery('');
+                  }
+                }}
+                aria-label="일정 검색"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="list-view__search-clear"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="검색어 지우기"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {eventRows.length > 0 && (
+              <div className="list-view__stepper" aria-label="일정 위아래 이동">
+                <button
+                  type="button"
+                  className="list-view__step-btn"
+                  onClick={() => handleStep(-1)}
+                  disabled={activeEventIndex <= 0}
+                  aria-label="이전 일정으로 이동"
+                  title="이전 일정 (↑)"
+                >
+                  <ChevronUp size={14} />
+                </button>
+                <span className="list-view__step-counter" aria-live="polite">
+                  {`${Math.max(1, activeEventIndex + 1)} / ${eventRows.length}`}
+                </span>
+                <button
+                  type="button"
+                  className="list-view__step-btn"
+                  onClick={() => handleStep(1)}
+                  disabled={activeEventIndex === -1 || activeEventIndex >= eventRows.length - 1}
+                  aria-label="다음 일정으로 이동"
+                  title="다음 일정 (↓)"
+                >
+                  <ChevronDown size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 타임라인 커버플로우 스테이지 */}
+        {rows.length === 0 ? (
+          <div className="list-view__empty">
+            <div className="list-view__empty-icon">📅</div>
+            <div className="list-view__empty-text">표시할 일정이 없습니다</div>
+          </div>
+        ) : (
+          <div className="list-view__stage-wrap">
+            {isScrollableStage && (
+              <>
+                <div className="list-view__stage-fade list-view__stage-fade--top" aria-hidden="true" />
+                <div className="list-view__stage-fade list-view__stage-fade--bottom" aria-hidden="true" />
+              </>
+            )}
+
+            <div
+              ref={stageRef}
+              className={`list-view__stage ${
+                isScrollableStage ? 'list-view__stage--scrollable' : 'list-view__stage--single'
+              }`}
+              tabIndex={0}
+              role="region"
+              aria-label="일정 타임라인 커버플로우"
+              onKeyDown={handleStageKeyDown}
+            >
+              <div className="list-view__timeline">
+                {rows.map((row, idx) => {
+                  if (row.type === 'service-start-marker') {
+                    return (
                       <div
-                        className="list-view__dot"
-                        style={
-                          !isToday
-                            ? { borderColor: gameTheme.color || '#6ee7b7' }
-                            : undefined
-                        }
-                      />
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      className="list-view__subnode-btn"
-                      onClick={() => handleDateAnchorClick(event.date)}
-                      aria-label={`${shortDate} (${weekday}) 첫 일정 화면 중앙으로 이동`}
-                      title="클릭 시 해당 날짜 첫 일정을 화면 중앙으로 이동"
+                        key={row.key || 'service-start-marker'}
+                        className="list-view__service-start"
+                      >
+                        <div className="list-view__service-start-left">
+                          <div className="list-view__left-inner">
+                            <div className="list-view__service-start-dot" />
+                          </div>
+                        </div>
+                        <div className="list-view__service-start-right">
+                          <div className="list-view__cf-marker">
+                            <div className="list-view__service-start-bar">
+                              <span className="list-view__service-start-date">~ 2026.04.16</span>
+                              <span className="list-view__service-start-label">서비스 개시 전</span>
+                              <div className="list-view__service-start-line" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  if (row.type === 'today-marker') {
+                    return (
+                      <div
+                        key={row.key || `today-marker-${idx}`}
+                        className="list-view__today-marker scroll-target-today"
+                      >
+                        <div className="list-view__today-marker-left">
+                          <div className="list-view__left-inner">
+                            <div className="list-view__today-marker-dot" />
+                          </div>
+                        </div>
+                        <div className="list-view__today-marker-right">
+                          <div className="list-view__cf-marker">
+                            <div
+                              className={`list-view__today-marker-card${
+                                isTodayPing ? ' list-view__today-marker-card--ping' : ''
+                              }`}
+                            >
+                              <span className="list-view__today-marker-label">TODAY</span>
+                              <span className="list-view__today-marker-date">
+                                {formatDisplayDate(todayStr, true)}
+                              </span>
+                              <div className="list-view__today-marker-line" />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const { event, isDuplicateDate, isToday } = row;
+                  const displayTypeName = getDisplayTypeName(event.type);
+                  const typeModifier = TYPE_BADGE_MODIFIERS[event.type] || 'update';
+                  const imgSrc = getImageSrc(event);
+                  const gameTheme = getGameTheme(event.game);
+                  const hasWarning = hasScheduleWarning(event);
+                  const warningInfo = hasWarning
+                    ? extractWarningSummary(event.details || event.detail, event.warning_note, 90)
+                    : null;
+                  const cleanDetail = getCleanSummaryText(event.details || event.detail, 130);
+                  const statusPill = getCardStatusPill(event, todayStr);
+                  const versionLabel = formatEventVersion(event.version);
+                  const { shortDate, weekday } = getDateParts(event.date);
+                  const formattedTime = formatTime(event.time);
+                  const isDateFocused = focusedDate === event.date;
+                  const isCfActive = row.key === activeEventKey || eventRows.length <= 1;
+                  const isPingTarget = isTodayPing && row.key === defaultFocusKey;
+
+                  return (
+                    <div
+                      key={row.key || `${event.game}-${event.type}-${event.date}-${idx}`}
+                      ref={(el) => setRowRef(row.key, el)}
+                      data-date={event.date || ''}
+                      className={[
+                        'list-view__row',
+                        isToday ? 'list-view__row--today scroll-target-today' : '',
+                        isPingTarget ? 'list-view__row--today-ping' : '',
+                        isDateFocused ? 'list-view__row--date-focused' : '',
+                        isCfActive ? 'list-view__row--cf-active' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{
+                        '--row-idx': Math.min(idx, 12),
+                        '--row-game-color': gameTheme.color || '#6ee7b7',
+                      }}
                     >
-                      {formattedTime && (
-                        <span className="list-view__time-chip">{formattedTime}</span>
-                      )}
-                      <span
-                        className={`list-view__dot list-view__dot--sub ${
-                          isToday ? 'list-view__dot--today' : ''
-                        }`}
-                        style={
-                          !isToday
-                            ? { borderColor: gameTheme.color || '#6ee7b7' }
-                            : undefined
-                        }
-                      />
-                    </button>
-                  )}
-                </div>
-
-                {/* 우측 그라데이션 마스크 일러스트 카드 */}
-                <div className="list-view__right">
-                  <div
-                    className={[
-                      'list-view__card',
-                      isToday ? 'list-view__card--today' : '',
-                      event.type === '공식방송' ? 'list-view__card--stream' : '',
-                      event.type === '오프라인이벤트' ? 'list-view__card--offline' : '',
-                      hasWarning ? 'list-view__card--warning' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    onClick={() =>
-                      onEventClick && onEventClick(event, displayTypeName, 'list')
-                    }
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        onEventClick && onEventClick(event, displayTypeName, 'list');
-                      }
-                    }}
-                  >
-                    {/* 우측 48% 영역 배경 일러스트 + 좌측 방향 그라데이션 마스크 */}
-                    {imgSrc && (
-                      <div className="list-view__card-bg-wrap">
-                        <img
-                          className="list-view__card-bg-img"
-                          src={imgSrc}
-                          alt=""
-                          style={event.img_pos ? { '--img-pos': event.img_pos } : undefined}
-                          loading="lazy"
-                        />
-                        <div className="list-view__card-bg-mask" />
-                        {gamesConfig?.[event.game]?.copyright && (
-                          <span className="list-view__card-copyright">
-                            {gamesConfig[event.game].copyright}
-                          </span>
-                        )}
-                      </div>
-                    )}
-
-                    {/* 좌측 전면 텍스트 정보판 */}
-                    <div className="list-view__card-content">
-                      <div className="list-view__card-header">
-                        <span
-                          className="list-view__game-badge"
-                          style={{
-                            background: gameTheme.color || '#6366f1',
-                            color: '#0f172a',
-                          }}
-                        >
-                          {event.game}
-                        </span>
-
-                        {versionLabel && (
-                          <span className="list-view__version">{versionLabel}</span>
-                        )}
-
-                        {displayTypeName && (
-                          <span
-                            className={`list-view__type-badge list-view__type-badge--${typeModifier}`}
-                          >
-                            {displayTypeName}
-                          </span>
-                        )}
-
-                        {!event.is_fixed && (
-                          <span className="list-view__status-badge list-view__status-badge--predicted">
-                            예상
-                          </span>
-                        )}
-
-                        {hasWarning && (
-                          <span
-                            className="list-view__warning-badge"
-                            title={warningInfo?.text || '일정 변동 주의'}
-                          >
-                            <AlertTriangle size={11} strokeWidth={2.5} aria-hidden="true" />
-                            <span>일정 주의</span>
-                          </span>
-                        )}
-
-                        {statusPill && (
-                          <span
-                            className={`list-view__dday-pill list-view__dday-pill--${statusPill.variant}`}
-                          >
-                            {statusPill.label}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="list-view__card-body-text">
-                        <div className="list-view__title">
-                          {renderHighlightedTitle(
-                            cleanEventDisplayTitle(event.title, event.game) || displayTypeName,
-                            searchQuery
+                      {/* 좌측 타임라인 축 (데스크톱/태블릿 전용 — 모바일에서는 CSS로 숨김) */}
+                      <div className="list-view__left">
+                        <div className="list-view__left-inner">
+                          {!isDuplicateDate ? (
+                            <>
+                              <button
+                                type="button"
+                                className={`list-view__date-chip ${
+                                  isToday ? 'list-view__date-chip--today' : ''
+                                }`}
+                                onClick={() => handleDateAnchorClick(event.date)}
+                                aria-label={`${shortDate} (${weekday}) 일정 중앙으로 이동`}
+                                title="클릭 시 해당 날짜 일정을 스테이지 중앙으로 이동"
+                              >
+                                <span className="list-view__date-num">{shortDate}</span>
+                                <span className="list-view__date-sub">
+                                  <span className="list-view__date-weekday">{weekday}</span>
+                                  {formattedTime && (
+                                    <>
+                                      <span className="list-view__date-sep" aria-hidden="true">·</span>
+                                      <span className="list-view__date-time">{formattedTime}</span>
+                                    </>
+                                  )}
+                                </span>
+                              </button>
+                              <div
+                                className="list-view__dot"
+                                style={
+                                  !isToday
+                                    ? { borderColor: gameTheme.color || '#6ee7b7' }
+                                    : undefined
+                                }
+                              />
+                            </>
+                          ) : (
+                            <button
+                              type="button"
+                              className="list-view__subnode-btn"
+                              onClick={() => handleDateAnchorClick(event.date)}
+                              aria-label={`${shortDate} (${weekday}) 첫 일정 중앙으로 이동`}
+                              title="클릭 시 해당 날짜 첫 일정을 스테이지 중앙으로 이동"
+                            >
+                              {formattedTime && (
+                                <span className="list-view__time-chip">{formattedTime}</span>
+                              )}
+                              <span
+                                className={`list-view__dot list-view__dot--sub ${
+                                  isToday ? 'list-view__dot--today' : ''
+                                }`}
+                                style={
+                                  !isToday
+                                    ? { borderColor: gameTheme.color || '#6ee7b7' }
+                                    : undefined
+                                }
+                              />
+                            </button>
                           )}
                         </div>
-                        {(event.type === '오프라인이벤트' || event.type === '행사') &&
-                          event.location && (
-                            <div className="list-view__offline-location">
-                              <span>📍 {event.location}</span>
+                      </div>
+
+                      {/* 우측 그라데이션 마스크 일러스트 카드 + 커버플로우 스케일 래퍼 */}
+                      <div className="list-view__right">
+                        <div className="list-view__cf-card">
+                          <div
+                            className={[
+                              'list-view__card',
+                              isToday ? 'list-view__card--today' : '',
+                              event.type === '공식방송' ? 'list-view__card--stream' : '',
+                              event.type === '오프라인이벤트' ? 'list-view__card--offline' : '',
+                              hasWarning ? 'list-view__card--warning' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            onClick={() => handleCardClick(row, displayTypeName)}
+                            role="button"
+                            tabIndex={0}
+                            aria-label={
+                              isCfActive
+                                ? `${cleanEventDisplayTitle(event.title, event.game) || displayTypeName} 상세 정보 열기`
+                                : `${cleanEventDisplayTitle(event.title, event.game) || displayTypeName} 중앙으로 이동`
+                            }
+                            title={
+                              isCfActive
+                                ? '클릭하여 상세 정보 보기'
+                                : '클릭하여 중앙으로 포커스 이동'
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleCardClick(row, displayTypeName);
+                              }
+                            }}
+                          >
+                            {/* 우측 48% 영역 배경 일러스트 + 좌측 방향 그라데이션 마스크 */}
+                            {imgSrc && (
+                              <div className="list-view__card-bg-wrap">
+                                <img
+                                  className="list-view__card-bg-img"
+                                  src={imgSrc}
+                                  alt=""
+                                  style={event.img_pos ? { '--img-pos': event.img_pos } : undefined}
+                                  loading="lazy"
+                                />
+                                <div className="list-view__card-bg-mask" />
+                                {gamesConfig?.[event.game]?.copyright && (
+                                  <span className="list-view__card-copyright">
+                                    {gamesConfig[event.game].copyright}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {/* 좌측 전면 텍스트 정보판 */}
+                            <div className="list-view__card-content">
+                              <div className="list-view__card-header">
+                                {/* 모바일 전용 인라인 날짜 칩 (<=640px 에서만 표시) */}
+                                <span
+                                  className={`list-view__mobile-date-pill${
+                                    isToday ? ' list-view__mobile-date-pill--today' : ''
+                                  }`}
+                                >
+                                  <span>{shortDate}</span>
+                                  <span className="list-view__mobile-date-day">({weekday})</span>
+                                  {formattedTime && (
+                                    <span className="list-view__mobile-date-time">
+                                      {formattedTime}
+                                    </span>
+                                  )}
+                                </span>
+
+                                <span
+                                  className="list-view__game-badge"
+                                  style={{
+                                    background: gameTheme.color || '#6366f1',
+                                    color: '#0f172a',
+                                  }}
+                                >
+                                  {event.game}
+                                </span>
+
+                                {versionLabel && (
+                                  <span className="list-view__version">{versionLabel}</span>
+                                )}
+
+                                {displayTypeName && (
+                                  <span
+                                    className={`list-view__type-badge list-view__type-badge--${typeModifier}`}
+                                  >
+                                    {displayTypeName}
+                                  </span>
+                                )}
+
+                                {!event.is_fixed && (
+                                  <span className="list-view__status-badge list-view__status-badge--predicted">
+                                    예상
+                                  </span>
+                                )}
+
+                                {hasWarning && (
+                                  <span
+                                    className="list-view__warning-badge"
+                                    title={warningInfo?.text || '일정 변동 주의'}
+                                  >
+                                    <AlertTriangle size={11} strokeWidth={2.5} aria-hidden="true" />
+                                    <span>일정 주의</span>
+                                  </span>
+                                )}
+
+                                {statusPill && (
+                                  <span
+                                    className={`list-view__dday-pill list-view__dday-pill--${statusPill.variant}`}
+                                  >
+                                    {statusPill.label}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="list-view__card-body-text">
+                                <div className="list-view__title">
+                                  {renderHighlightedTitle(
+                                    cleanEventDisplayTitle(event.title, event.game) || displayTypeName,
+                                    searchQuery
+                                  )}
+                                </div>
+                                {(event.type === '오프라인이벤트' || event.type === '행사') &&
+                                  event.location && (
+                                    <div className="list-view__offline-location">
+                                      <span>📍 {event.location}</span>
+                                    </div>
+                                  )}
+                                {cleanDetail && (
+                                  <div className="list-view__detail">{cleanDetail}</div>
+                                )}
+                              </div>
                             </div>
-                          )}
-                        {cleanDetail && (
-                          <div className="list-view__detail">{cleanDetail}</div>
-                        )}
+
+                            <span className="list-view__card-focus-cue" aria-hidden="true">
+                              상세 보기 ↗
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
+                  );
+                })}
               </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

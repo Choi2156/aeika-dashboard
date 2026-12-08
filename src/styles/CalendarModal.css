@@ -235,6 +235,28 @@
   box-shadow: var(--focus-ring);
 }
 
+[data-theme="light"] .calendar-modal__btn-download {
+  background: #059669;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(5, 150, 105, 0.24);
+}
+
+[data-theme="light"] .calendar-modal__btn-download:hover {
+  background: #047857;
+}
+
+[data-theme="light"] .calendar-modal__btn-view {
+  background: #ffffff;
+}
+
+[data-theme="light"] .calendar-modal__btn-view:hover,
+[data-theme="light"] .calendar-modal__close-btn:hover,
+[data-theme="light"] .calendar-modal__nav-btn:hover:not(:disabled) {
+  background: #f8fafc;
+  border-color: rgba(5, 150, 105, 0.45);
+  color: #0f172a;
+}
+
 @media (max-width: 768px) {
   .calendar-modal__dialog {
     width: 96vw;
