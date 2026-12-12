@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>서브컬처 게임 일정 대시보드 | 원신·스타레일·젠존제·명조·엔드필드 업데이트 캘린더</title>
+    <title>서브컬처 게임 일정 대시보드 | 원신·스타레일·젠존제·명조·엔드필드</title>
     <meta
       name="description"
-      content="원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드 등 주요 서브컬처 게임의 버전 업데이트, 픽업 전환, 공식 특별 방송, 오프라인 행사 일정을 간트 차트·캘린더·타임라인으로 한눈에 확인하는 통합 대시보드 (AEIKA ARCHIVE)."
+      content="원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드 5대 서브컬처 게임의 업데이트·픽업·공식 방송·오프라인 행사를 월간 캘린더와 간트 차트로 한눈에 확인하는 통합 일정 대시보드 (AEIKA ARCHIVE)."
     />
     <meta
       name="keywords"
@@ -20,10 +20,10 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="AEIKA ARCHIVE" />
     <meta property="og:locale" content="ko_KR" />
-    <meta property="og:title" content="서브컬처 게임 일정 대시보드" />
+    <meta property="og:title" content="서브컬처 게임 일정 대시보드 | 원신·스타레일·젠존제·명조·엔드필드" />
     <meta
       property="og:description"
-      content="원신 · 붕괴: 스타레일 · 젠레스 존 제로 · 명조 · 명일방주: 엔드필드 업데이트·방송·오프라인 행사 일정을 한눈에 확인하세요."
+      content="원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드의 업데이트·픽업·공식 방송·오프라인 행사를 월간 캘린더와 간트 차트로 한눈에 확인하세요."
     />
     <meta property="og:image" content="https://choi2156.github.io/aeika-dashboard/assets/og_preview.png" />
     <meta property="og:image:width" content="1379" />
@@ -32,10 +32,10 @@
 
     <!-- Twitter / X Card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="서브컬처 게임 일정 대시보드" />
+    <meta name="twitter:title" content="서브컬처 게임 일정 대시보드 | 원신·스타레일·젠존제·명조·엔드필드" />
     <meta
       name="twitter:description"
-      content="원신·스타레일·젠존제·명조·엔드필드 공식 확정 및 주기 기반 예상 일정 통합 아카이브"
+      content="원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드의 업데이트·픽업·공식 방송·오프라인 행사를 월간 캘린더와 간트 차트로 한눈에 확인하세요."
     />
     <meta name="twitter:image" content="https://choi2156.github.io/aeika-dashboard/assets/og_preview.png" />
 
@@ -43,20 +43,31 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "서브컬처 게임 일정 대시보드",
-        "alternateName": ["서브컬쳐 게임 일정 대시보드", "AEIKA ARCHIVE", "애이카 아카이브"],
-        "url": "https://choi2156.github.io/aeika-dashboard/",
-        "description": "원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드 등 주요 서브컬처 게임의 업데이트, 픽업 전환, 공식 방송, 오프라인 행사 일정을 통합 제공하는 일정 캘린더 대시보드입니다.",
-        "applicationCategory": "UtilitiesApplication",
-        "operatingSystem": "Web",
-        "inLanguage": "ko-KR",
-        "isAccessibleForFree": true,
-        "publisher": {
-          "@type": "Organization",
-          "name": "AEIKA ARCHIVE",
-          "url": "https://www.youtube.com/@AEIKA215"
-        }
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "AEIKA ARCHIVE",
+            "alternateName": ["애이카 대시보드", "서브컬처 게임 일정 대시보드"],
+            "url": "https://choi2156.github.io/aeika-dashboard/",
+            "inLanguage": "ko-KR"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "서브컬처 게임 일정 대시보드",
+            "alternateName": ["서브컬쳐 게임 일정 대시보드", "AEIKA ARCHIVE", "애이카 아카이브"],
+            "url": "https://choi2156.github.io/aeika-dashboard/",
+            "description": "원신, 붕괴: 스타레일, 젠레스 존 제로, 명조, 명일방주: 엔드필드 5대 서브컬처 게임의 업데이트·픽업·공식 방송·오프라인 행사를 월간 캘린더와 간트 차트로 한눈에 확인하는 통합 일정 대시보드입니다.",
+            "applicationCategory": "UtilitiesApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "ko-KR",
+            "isAccessibleForFree": true,
+            "publisher": {
+              "@type": "Organization",
+              "name": "AEIKA ARCHIVE",
+              "url": "https://www.youtube.com/@AEIKA215"
+            }
+          }
+        ]
       }
     </script>
 
@@ -78,10 +89,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="서브컬처 일정" />
     <link rel="manifest" href="./manifest.webmanifest?v=3" />
-    <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3" />
-    <link rel="icon" type="image/png" sizes="48x48" href="./favicon-48.png?v=3" />
-    <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192.png?v=3" />
-    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=3" />
+    <link rel="icon" href="/aeika-dashboard/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/aeika-dashboard/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/aeika-dashboard/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/aeika-dashboard/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/aeika-dashboard/apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

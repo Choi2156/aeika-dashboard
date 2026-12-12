@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aeika-dashboard-v4';
+const CACHE_NAME = 'aeika-dashboard-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -8,6 +8,8 @@ self.addEventListener('install', (event) => {
         .addAll([
           './',
           './index.html',
+          './favicon.ico',
+          './favicon.png',
           './favicon.svg?v=3',
           './favicon-192.png?v=3',
           './icon-maskable-192.png?v=3',
