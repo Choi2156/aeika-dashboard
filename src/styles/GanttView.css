@@ -1503,6 +1503,7 @@ body.gantt-focus-active .view-stage {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
+  min-height: 50px;
   padding: 10px 16px;
   background: rgba(18, 20, 27, 0.72);
   border-bottom: 1px solid var(--border-primary);
@@ -1544,6 +1545,8 @@ body.gantt-focus-active .view-stage {
   font-family: inherit;
   font-size: 0.75rem;
   font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -1880,6 +1883,7 @@ body.gantt-focus-active .view-stage {
   font-family: inherit;
   font-size: 0.7rem;
   font-weight: 600;
+  line-height: 1;
   color: var(--text-muted);
   background: transparent;
   border: none;
@@ -1969,6 +1973,7 @@ body.gantt-focus-active .view-stage {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 50px;
   padding: 10px 14px;
   background: rgba(18, 20, 27, 0.72);
   border-bottom: 1px solid var(--border-primary);
@@ -2004,8 +2009,10 @@ body.gantt-focus-active .view-stage {
 .shorts-station__channel-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 4px 8px;
+  height: 26px;
+  padding: 0 9px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-primary);
   background: var(--bg-secondary);
@@ -2013,6 +2020,8 @@ body.gantt-focus-active .view-stage {
   font-family: inherit;
   font-size: 0.68rem;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   text-decoration: none;
   transition: all var(--transition-fast);

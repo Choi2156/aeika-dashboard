@@ -80,7 +80,7 @@ function addDays(date, days) {
 function getShortGameName(gameName) {
   const mapping = {
     '붕괴: 스타레일': '스타레일',
-    '젠레스 존 제로': '젠존제',
+    '젠레스 존 제로': '젠레스',
     '원신': '원신',
     '명조': '명조',
     '명일방주: 엔드필드': '엔드필드',
@@ -1240,7 +1240,7 @@ export default function GanttView({
                       )}
                       <div className="gantt-game-meta-group">
                         <span className="gantt-game-name" title={gameName}>
-                          {isMobile ? getShortGameName(gameName) : gameName}
+                          {getShortGameName(gameName)}
                         </span>
                         {!isMobile &&
                           !isCollapsed &&

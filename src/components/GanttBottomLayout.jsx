@@ -667,7 +667,7 @@ function GanttBottomLayout({
                 }}
                 title="추천 쇼츠 다시 섞기"
               >
-                <Shuffle size={13} />
+                <Shuffle size={12} />
                 <span>셔플</span>
               </button>
               <a
@@ -678,7 +678,7 @@ function GanttBottomLayout({
                 className="shorts-station__channel-btn"
               >
                 <span>채널</span>
-                <ExternalLink size={11} />
+                <ExternalLink size={12} />
               </a>
             </div>
           </div>
