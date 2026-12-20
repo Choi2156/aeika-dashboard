@@ -1,25 +1,46 @@
 {
   "shorts": [
     {
+      "id": "eqtZQtJtW7Q",
+      "url": "https://youtube.com/shorts/eqtZQtJtW7Q",
+      "game": "원신",
+      "addedAt": "2026-12-16T13:25:54Z",
+      "order": 1
+    },
+    {
+      "id": "weVlb88J7OE",
+      "url": "https://youtube.com/shorts/weVlb88J7OE",
+      "game": "원신",
+      "addedAt": "2026-12-15T04:43:50Z",
+      "order": 2
+    },
+    {
+      "id": "gpYsXSSsDL0",
+      "url": "https://youtube.com/shorts/gpYsXSSsDL0",
+      "game": "원신",
+      "addedAt": "2026-12-14T05:12:45Z",
+      "order": 3
+    },
+    {
       "id": "vmMrL1q14k8",
       "url": "https://youtube.com/shorts/vmMrL1q14k8",
       "game": "원신",
       "addedAt": "2026-12-10T04:57:14Z",
-      "order": 1
+      "order": 4
     },
     {
       "id": "LUEGQQRobNg",
       "url": "https://youtube.com/shorts/LUEGQQRobNg",
       "game": "원신",
       "addedAt": "2026-12-09T04:56:22Z",
-      "order": 2
+      "order": 5
     },
     {
       "id": "yg_V518PPTY",
       "url": "https://youtube.com/shorts/yg_V518PPTY",
       "game": "원신",
       "addedAt": "2026-12-04T13:51:01Z",
-      "order": 3
+      "order": 6
     },
     {
       "id": "avq8BtKuq70",
@@ -106,87 +127,80 @@
       "order": 6
     },
     {
+      "id": "rcfDRQoi0nA",
+      "url": "https://youtube.com/shorts/rcfDRQoi0nA",
+      "game": "명조",
+      "addedAt": "2026-12-18T05:36:12Z",
+      "order": 1
+    },
+    {
       "id": "g9-0q7u56X8",
       "url": "https://youtube.com/shorts/g9-0q7u56X8",
       "game": "명조",
       "addedAt": "2026-12-11T13:49:59Z",
-      "order": 1
+      "order": 2
     },
     {
       "id": "zkotO0A0aaQ",
       "url": "https://youtube.com/shorts/zkotO0A0aaQ",
       "game": "명조",
       "addedAt": "2026-12-11T11:36:17Z",
-      "order": 2
+      "order": 3
     },
     {
       "id": "k7M4d68kxxQ",
       "url": "https://youtube.com/shorts/k7M4d68kxxQ",
       "game": "명조",
       "addedAt": "2026-12-03T03:45:40Z",
-      "order": 3
+      "order": 4
     },
     {
       "id": "KgXsjik2eXU",
       "url": "https://youtube.com/shorts/KgXsjik2eXU",
       "game": "명조",
       "addedAt": "2026-11-21T04:32:12Z",
-      "order": 4
-    },
-    {
-      "id": "mcTe6ArKXrk",
-      "url": "https://youtube.com/shorts/mcTe6ArKXrk",
-      "game": "명조",
-      "addedAt": "2026-11-18T04:49:50Z",
       "order": 5
     },
     {
-      "id": "mdsVY8fJNn0",
-      "url": "https://youtube.com/shorts/mdsVY8fJNn0",
-      "game": "명조",
-      "addedAt": "2026-11-18T03:54:07Z",
-      "order": 6
+      "id": "1LlYgT-b_6s",
+      "url": "https://youtube.com/shorts/1LlYgT-b_6s",
+      "game": "명일방주: 엔드필드",
+      "addedAt": "2026-12-17T11:55:58Z",
+      "order": 1
     },
     {
       "id": "1iLbpXQukMI",
       "url": "https://youtube.com/shorts/1iLbpXQukMI",
       "game": "명일방주: 엔드필드",
       "addedAt": "2026-11-27T05:11:56Z",
-      "order": 1
+      "order": 2
     },
     {
       "id": "jiiJbMxFGmY",
       "url": "https://youtube.com/shorts/jiiJbMxFGmY",
       "game": "명일방주: 엔드필드",
       "addedAt": "2026-11-26T11:02:32Z",
-      "order": 2
+      "order": 3
     },
     {
       "id": "9p9yIMKiXJc",
       "url": "https://youtube.com/shorts/9p9yIMKiXJc",
       "game": "명일방주: 엔드필드",
       "addedAt": "2026-11-24T09:29:24Z",
-      "order": 3
+      "order": 4
     },
     {
       "id": "fwaecqf3kAk",
       "url": "https://youtube.com/shorts/fwaecqf3kAk",
       "game": "명일방주: 엔드필드",
       "addedAt": "2026-11-22T10:51:10Z",
-      "order": 4
+      "order": 5
     },
     {
       "id": "GpDDd1Wp_C0",
       "url": "https://youtube.com/shorts/GpDDd1Wp_C0",
       "game": "명일방주: 엔드필드",
       "addedAt": "2026-11-21T14:11:01Z",
-      "order": 5
-    },
-    {
-      "id": "iSBOkwZB3KE",
-      "url": "https://youtube.com/shorts/iSBOkwZB3KE",
-      "game": "명일방주: 엔드필드",
-      "addedAt": "2026-11-21T12:27:58Z",
       "order": 6
     }
   ],
@@ -282,13 +296,22 @@
       "order": 10
     },
     {
+      "id": "H2guTnfCkfE",
+      "url": "https://youtu.be/H2guTnfCkfE",
+      "game": "원신",
+      "type": "other",
+      "desc": "[원신 7.3버전] 하이라이트 컷씬 모음",
+      "addedAt": "2026-12-16T14:19:55Z",
+      "order": 1
+    },
+    {
       "id": "Uj4OFk0kfR8",
       "url": "https://youtu.be/Uj4OFk0kfR8",
       "game": "원신",
       "type": "other",
       "desc": "[원신] 얼음 여왕의 권능 (7.2버전)",
       "addedAt": "2026-11-04T17:10:59Z",
-      "order": 1
+      "order": 2
     },
     {
       "id": "Qj79H9QaUgE",
@@ -297,7 +320,7 @@
       "type": "other",
       "desc": "[원신] 종려와 에이의 시련 (7.2버전)",
       "addedAt": "2026-11-04T17:10:56Z",
-      "order": 2
+      "order": 3
     },
     {
       "id": "RcPI0pL2yes",
@@ -306,7 +329,7 @@
       "type": "other",
       "desc": "[원신] 로노바와의 결전 (7.1버전)",
       "addedAt": "2026-09-25T15:24:13Z",
-      "order": 3
+      "order": 4
     },
     {
       "id": "dxJTtUukXEo",
@@ -315,7 +338,7 @@
       "type": "other",
       "desc": "[원신] 생명의 집정관이자 오대 죄인 황금, 마녀R인 라인도티르 등장 씬 (7.1버전)",
       "addedAt": "2026-09-25T14:00:42Z",
-      "order": 4
+      "order": 5
     },
     {
       "id": "WKP2qIoWah8",
@@ -324,7 +347,7 @@
       "type": "other",
       "desc": "[원신] 보댜니차 오페라 공연 씬 (7.0버전)",
       "addedAt": "2026-08-12T17:06:14Z",
-      "order": 5
+      "order": 6
     },
     {
       "id": "YrVYqVkYFs8",
@@ -333,7 +356,7 @@
       "type": "other",
       "desc": "서브컬쳐 게임 대시보드 만들었습니다",
       "addedAt": "2026-05-26T12:09:10Z",
-      "order": 6
+      "order": 7
     },
     {
       "id": "MVDL1oHj5Bo",
