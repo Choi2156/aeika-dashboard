@@ -841,18 +841,22 @@ body[data-theme="light"] {
   background: transparent;
   color: var(--text-muted);
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 }
 
 [data-theme="light"] .view-switcher__btn {
   color: #475569;
 }
 
-.view-switcher__btn:hover {
-  color: var(--text-primary);
-}
+@media (hover: hover) and (pointer: fine) {
+  .view-switcher__btn:hover {
+    color: var(--text-primary);
+  }
 
-[data-theme="light"] .view-switcher__btn:hover {
-  color: #0f172a;
+  [data-theme="light"] .view-switcher__btn:hover {
+    color: #0f172a;
+  }
 }
 
 .view-switcher__btn:active {
@@ -869,13 +873,18 @@ body[data-theme="light"] {
   font-weight: 800;
 }
 
-.view-switcher__btn--active:hover {
-  color: #07090f;
+[data-theme="light"] .view-switcher__btn--active {
+  color: #065f46;
 }
 
-[data-theme="light"] .view-switcher__btn--active,
-[data-theme="light"] .view-switcher__btn--active:hover {
-  color: #065f46;
+@media (hover: hover) and (pointer: fine) {
+  .view-switcher__btn--active:hover {
+    color: #07090f;
+  }
+
+  [data-theme="light"] .view-switcher__btn--active:hover {
+    color: #065f46;
+  }
 }
 
 /* Fallback when glider hasn't measured yet */
