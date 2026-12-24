@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-20T19:25:00+09:00",
+  "updated_at": "2026-12-24T18:16:00+09:00",
   "events": {
     "EVT_GNS_20260520_0001": {
       "id": "EVT_GNS_20260520_0001",
@@ -2220,6 +2220,26 @@
       "source_url": "https://game.naver.com/lounge/WutheringWaves/board/detail/8577777",
       "seeded_from_existing": false,
       "updated_at": "2026-12-12T23:59:00+09:00"
+    },
+    "EVT_AKEF_20261229_0001": {
+      "id": "EVT_AKEF_20261229_0001",
+      "game": "명일방주: 엔드필드",
+      "version": "2.0",
+      "type": "공식방송",
+      "title": "기념의 축제 & 2.0 「창백의 종말」 버전 미리보기 특별 방송",
+      "date": "2026-12-29",
+      "end_date": "2026-12-29",
+      "time": "20:30",
+      "location": "",
+      "raw_detail": "「명일방주: 엔드필드」 기념의 축제 & 2.0버전 「창백의 종말」 미리보기 특별 방송\n- 일시: 2026년 12월 29일(화) 20:30 (KST)\n- 링크: https://www.youtube.com/live/P0Ah6vRZ9vM?si=r2MTqPwjVJqWpZrz",
+      "key_facts": [
+        "2026-12-29",
+        "20:30",
+        "2.0 「창백의 종말」"
+      ],
+      "source_url": "https://www.youtube.com/live/P0Ah6vRZ9vM?si=r2MTqPwjVJqWpZrz",
+      "seeded_from_existing": false,
+      "updated_at": "2026-12-24T18:16:00+09:00"
     }
   }
 }

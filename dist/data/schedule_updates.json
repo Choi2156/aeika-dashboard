@@ -1483,5 +1483,19 @@
     "location": "강남구 강남대로 422(역삼동), 레드버튼 컬쳐스테이지 2층",
     "custom_img": "wuthering_agit_gangnam.webp",
     "link": "https://game.naver.com/lounge/WutheringWaves/board/detail/8577777"
+  },
+  {
+    "id": "EVT_AKEF_20261229_0001",
+    "game": "명일방주: 엔드필드",
+    "version": "2.0",
+    "type": "공식방송",
+    "title": "기념의 축제 & 2.0 「창백의 종말」 버전 미리보기 특별 방송",
+    "date": "2026-12-29",
+    "end_date": "2026-12-29",
+    "time": "20:30",
+    "is_fixed": true,
+    "detail": "✦ 방송 일시: 2026년 12월 29일(화) 20:30 (KST)\n✦ 시청 채널: 공식 YouTube 채널\n✦ 주요 내용: 기념의 축제 및 2.0 대규모 업데이트 「창백의 종말」 버전 콘텐츠 미리보기",
+    "custom_img": "endfield_2.0_stream.webp",
+    "link": "https://www.youtube.com/live/P0Ah6vRZ9vM?si=r2MTqPwjVJqWpZrz"
   }
 ]
