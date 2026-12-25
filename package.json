@@ -8,6 +8,7 @@
     "build": "node scripts/validateSchedule.js && vite build",
     "preview": "vite preview",
     "validate": "node scripts/validateSchedule.js",
+    "test:validator": "node scripts/testValidator.js",
     "sync:wiki": "node scripts/validateSchedule.js --skip-calendar",
     "calendar": "node scripts/generateCalendar.js"
   },

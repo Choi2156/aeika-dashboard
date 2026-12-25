@@ -386,6 +386,7 @@ export function processEvents(scheduleData, hintsData, gamesConfig) {
     // 2. 전반/후반 업데이트의 경우:
     // - 수동 end_date가 없으면 -> 계산된 마감일(차기 버전 시작 전날) 주입
     // - 수동 end_date가 있더라도 차기 버전 시작일 이상으로 잘못 겹쳐 기입된 경우 -> 차기 버전 시작 전날로 자동 정제(Sanitize)
+    // - 원본 수동 입력값(_raw_end_date)과 보정 여부(_end_date_clamped)를 보존하여 검증기가 결함을 감지할 수 있도록 함
     if (ev.end_date) {
       const manualEnd = parseDate(ev.end_date);
       if (manualEnd > calculatedEndD && isUpdateType) {
@@ -393,12 +394,15 @@ export function processEvents(scheduleData, hintsData, gamesConfig) {
           ...ev,
           start_date: ev.date,
           end_date: calculatedEndStr,
+          _raw_end_date: ev.end_date,
+          _end_date_clamped: true,
         };
       }
       return {
         ...ev,
         start_date: ev.date,
         end_date: ev.end_date,
+        ...(isUpdateType ? { _raw_end_date: ev.end_date } : {}),
       };
     }
 

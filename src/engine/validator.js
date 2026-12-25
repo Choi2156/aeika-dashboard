@@ -11,9 +11,84 @@
  * 7. 오프라인 이벤트 및 행사의 날짜 유효성 및 기간 정합성 전수 검증
  */
 
-import { parseDate, cleanVersion, getDaysDiff, formatDate } from './scheduler.js';
+import { parseDate, cleanVersion, getDaysDiff, formatDate, addDays } from './scheduler.js';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const HEURISTIC_MIN_DATE = '2026-11-01';
+
+/**
+ * 주기 또는 차기 시작일을 직접 제어하는 명시적 힌트인지 판정
+ * (next_version_number, half_cycle_override, detail 프리필만 있는 힌트는 주기/요일 경고 면제 불가)
+ */
+function hasCycleOverrideHint(hint) {
+  return Boolean(hint && (typeof hint.cycle_override === 'number' || Boolean(hint.target_date)));
+}
+
+function isWarningFlagged(event) {
+  return Boolean(event && (event.has_warning === true || event.has_warning === 'true'));
+}
+
+/**
+ * 본문의 연도 생략 가능 날짜(M/D)를 기준일(baseDateStr) ±120일 이내 가장 가까운 YYYY-MM-DD로 해석
+ */
+function resolveDetailDate(baseDateStr, yearOpt, month, day) {
+  const m = parseInt(month, 10);
+  const d = parseInt(day, 10);
+  if (yearOpt) {
+    const candidate = `${yearOpt}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    return isValidCalendarDate(candidate) ? candidate : null;
+  }
+  const baseDate = parseDate(baseDateStr);
+  const baseYear = baseDate.getUTCFullYear();
+  let best = null;
+  let bestAbsDiff = Infinity;
+  for (const y of [baseYear - 1, baseYear, baseYear + 1]) {
+    const candidate = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (!isValidCalendarDate(candidate)) continue;
+    const diff = getDaysDiff(baseDate, parseDate(candidate));
+    const absDiff = Math.abs(diff);
+    if (absDiff <= 120 && absDiff < bestAbsDiff) {
+      bestAbsDiff = absDiff;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+const PICKUP_BANNER_LINE_REGEX =
+  /^✦\s*(?:신규\s*캐릭터|복각\s*캐릭터|신규\s*에이전트|복각\s*에이전트|신규\s*공명자|복각\s*공명자|신규\s*오퍼레이터|재구축\s*헤드헌팅|특별\s*허가\s*헤드헌팅|워프\s*기간|워프\s*지속|콜라보\s*복각|특수\s*복각|신규\s*콜라보\s*캐릭터|묶음\s*기원)/;
+
+function isPickupBannerLine(line) {
+  const trimmed = String(line || '').trim();
+  if (!trimmed.startsWith('✦')) return false;
+  return PICKUP_BANNER_LINE_REGEX.test(trimmed);
+}
+
+/**
+ * 픽업/변조/튜닝/워프/기원/헤드헌팅 라인에서 종료일·시각(~ M/D [HH:MM]) 추출
+ */
+function extractBannerEndEntries(detail, baseDateStr) {
+  if (!detail || typeof detail !== 'string' || !isValidCalendarDate(baseDateStr)) return [];
+  const entries = [];
+  const endPattern = /~\s*(?:(\d{4})[./-])?(\d{1,2})[./-](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/g;
+
+  for (const line of detail.split(/\r?\n/)) {
+    if (!isPickupBannerLine(line)) continue;
+    let match;
+    endPattern.lastIndex = 0;
+    while ((match = endPattern.exec(line)) !== null) {
+      const dateStr = resolveDetailDate(baseDateStr, match[1], match[2], match[3]);
+      if (!dateStr) continue;
+      entries.push({
+        dateStr,
+        hour: match[4] !== undefined ? parseInt(match[4], 10) : null,
+        minute: match[5] !== undefined ? parseInt(match[5], 10) : null,
+        raw: match[0].trim(),
+      });
+    }
+  }
+  return entries;
+}
 
 /**
  * YYYY-MM-DD 형식이면서 실제 그레고리력 달력에 존재하는 유효한 날짜인지 검증 (윤년 2월 29일/30일/31일 등 방어)
@@ -46,6 +121,81 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
   const hintsList = hintsData?.hints || [];
   const majorUpdates = allEvents.filter(e => e.type === '전반업데이트');
   const halfUpdates = allEvents.filter(e => e.type === '후반업데이트');
+
+  // ─── [0] schedule_hints.json 자체 정합성 검증 ──────────────────
+  for (const h of hintsList) {
+    const label = `${h.game || '(미지정)'} ${h.trigger_version || '(버전없음)'}`;
+
+    if (h.target_date !== undefined && h.target_date !== '' && !isValidCalendarDate(h.target_date)) {
+      errors.push({
+        type: 'HINT_INVALID_VALUE',
+        game: h.game,
+        version: h.trigger_version,
+        message: `[힌트] ${label}: 유효하지 않은 target_date 값입니다 (${h.target_date}).`,
+      });
+    }
+    if (h.stream_date_override !== undefined && h.stream_date_override !== '' && !isValidCalendarDate(h.stream_date_override)) {
+      errors.push({
+        type: 'HINT_INVALID_VALUE',
+        game: h.game,
+        version: h.trigger_version,
+        message: `[힌트] ${label}: 유효하지 않은 stream_date_override 값입니다 (${h.stream_date_override}).`,
+      });
+    }
+    if (typeof h.cycle_override === 'number' && (h.cycle_override < 20 || h.cycle_override > 65)) {
+      errors.push({
+        type: 'HINT_INVALID_VALUE',
+        game: h.game,
+        version: h.trigger_version,
+        message: `[힌트] ${label}: cycle_override(${h.cycle_override})가 허용 범위(20~65일)를 벗어났습니다.`,
+      });
+    }
+    if (typeof h.half_cycle_override === 'number') {
+      const invalidLower = h.half_cycle_override <= 0;
+      const invalidUpper = typeof h.cycle_override === 'number' && h.half_cycle_override >= h.cycle_override;
+      if (invalidLower || invalidUpper) {
+        errors.push({
+          type: 'HINT_INVALID_VALUE',
+          game: h.game,
+          version: h.trigger_version,
+          message: `[힌트] ${label}: half_cycle_override(${h.half_cycle_override})가 유효 범위를 벗어났습니다 (cycle_override=${h.cycle_override ?? '미지정'}).`,
+        });
+      }
+    }
+
+    const baseEvent = majorUpdates.find(
+      u => u.game === h.game && cleanVersion(u.version) === String(h.trigger_version || '').trim() && u.is_fixed
+    );
+    if (!baseEvent || !isValidCalendarDate(baseEvent.date)) continue;
+
+    if (typeof h.cycle_override === 'number' && h.target_date && isValidCalendarDate(h.target_date)) {
+      const targetDiff = getDaysDiff(parseDate(baseEvent.date), parseDate(h.target_date));
+      if (targetDiff !== h.cycle_override) {
+        errors.push({
+          type: 'HINT_TARGET_CYCLE_CONFLICT',
+          game: h.game,
+          version: h.trigger_version,
+          message: `[힌트] ${label}: cycle_override(${h.cycle_override}일)와 target_date(${h.target_date}, 실제 차이 ${targetDiff}일)가 서로 충돌합니다.`,
+        });
+      }
+    }
+
+    const rawEnd = baseEvent._raw_end_date || baseEvent.end_date;
+    if (rawEnd && isValidCalendarDate(rawEnd) && hasCycleOverrideHint(h)) {
+      const impliedNext = h.target_date && isValidCalendarDate(h.target_date)
+        ? h.target_date
+        : formatDate(addDays(parseDate(baseEvent.date), h.cycle_override));
+      const expectedNextFromEnd = formatDate(addDays(parseDate(rawEnd), 1));
+      if (impliedNext !== expectedNextFromEnd) {
+        warnings.push({
+          type: 'HINT_END_DATE_CONFLICT',
+          game: h.game,
+          version: h.trigger_version,
+          message: `[힌트] ${label}: 힌트 차기 시작일(${impliedNext})과 확정 end_date(${rawEnd}) 익일(${expectedNextFromEnd})이 일치하지 않습니다.`,
+        });
+      }
+    }
+  }
 
   // ─── [1] 오프라인 이벤트 / 행사 정합성 검증 ──────────────────
   const offlineEvents = allEvents.filter(
@@ -200,9 +350,11 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
     const prevHint = prevCleanVer ? hintsList.find(h => h.game === u.game && h.trigger_version === prevCleanVer) : null;
 
     if (isUnusual) {
-      // 힌트 객체(matchingHint 또는 prevHint)가 존재하거나 확정 일정이면 '확인된 예외'로 승인
-      const hasReason = Boolean(matchingHint || prevHint);
-      const hintReason = matchingHint?.note || prevHint?.note || '사전 등록된 단축/연장 힌트 확인';
+      // 명시적으로 주기/날짜를 제어하는 힌트(cycle_override / target_date)만 예외 판정에 사용
+      const activeHint = hasCycleOverrideHint(matchingHint)
+        ? matchingHint
+        : (hasCycleOverrideHint(prevHint) ? prevHint : null);
+      const hintReason = activeHint?.note || '사전 등록된 단축/연장 힌트 확인';
       if (u.is_fixed) {
         infos.push({
           type: 'KNOWN_WEEKDAY_EXCEPTION',
@@ -211,14 +363,28 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
           date: u.date,
           message: `${weekdayMsg} (공식 확정된 일정으로 정상 승인)`,
         });
-      } else if (hasReason) {
-        infos.push({
-          type: 'KNOWN_WEEKDAY_EXCEPTION',
-          game: u.game,
-          version: u.version,
-          date: u.date,
-          message: `${weekdayMsg} (힌트 확인: ${hintReason})`,
-        });
+      } else if (activeHint) {
+        const isConfirmedOrWarned =
+          activeHint.cycle_confirmed === true ||
+          isWarningFlagged(prevUpdate) ||
+          isWarningFlagged(u);
+        if (isConfirmedOrWarned) {
+          infos.push({
+            type: 'KNOWN_WEEKDAY_EXCEPTION',
+            game: u.game,
+            version: u.version,
+            date: u.date,
+            message: `${weekdayMsg} (힌트 확인: ${hintReason})`,
+          });
+        } else {
+          warnings.push({
+            type: 'UNVERIFIED_WEEKDAY_EXCEPTION_HINT',
+            game: u.game,
+            version: u.version,
+            date: u.date,
+            message: `${weekdayMsg} (힌트 확인 근거 cycle_confirmed 또는 has_warning 미표기 -> 검토 필요)`,
+          });
+        }
       } else {
         // 별도 사유 없이 비정규 요일로 예측된 경우만 주의 경고(WARNING) 발생
         warnings.push({
@@ -236,9 +402,16 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
       .filter(other => other.game === u.game && other.date > u.date)
       .sort((a, b) => a.date.localeCompare(b.date));
 
+    const rawEnd = u._raw_end_date || u.end_date;
+
     if (nextUpdates.length > 0) {
       const nextU = nextUpdates[0];
       const cycleDays = getDaysDiff(parseDate(u.date), parseDate(nextU.date));
+      const isActiveFrontier = !nextU.is_fixed;
+      const hasExplicitCycleHint = hasCycleOverrideHint(matchingHint);
+      const standardCycle = config.cycle || 42;
+      const minCycle = standardCycle - 7;
+      const maxCycle = standardCycle + 7;
 
       // 날짜 역전 치명적 오류 감지 (ERROR 승격)
       if (cycleDays <= 0) {
@@ -249,13 +422,30 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
           message: `${u.game} ${u.version} 시작일(${u.date})이 차기 버전(${nextU.version}) 시작일(${nextU.date}) 이상으로 역전되었습니다.`,
         });
       } else {
-        // 게임 설정 기반 동적 주기 허용 범위 (통상 주기 ±7일)
-        const standardCycle = config.cycle || 42;
-        const minCycle = standardCycle - 7;
-        const maxCycle = standardCycle + 7;
+        const isOutOfRange = cycleDays < minCycle || cycleDays > maxCycle;
+        const isNonStandardHinted = isActiveFrontier && hasExplicitCycleHint && cycleDays !== standardCycle;
 
-        if (cycleDays < minCycle || cycleDays > maxCycle) {
-          if (matchingHint) {
+        if (isNonStandardHinted) {
+          const isConfirmedOrWarned = matchingHint.cycle_confirmed === true || isWarningFlagged(u);
+          if (!isConfirmedOrWarned) {
+            warnings.push({
+              type: 'UNVERIFIED_IRREGULAR_CYCLE_HINT',
+              game: u.game,
+              version: u.version,
+              cycleDays,
+              message: `${u.game} ${u.version}: 진행 중 버전에 비표준 주기(${cycleDays}일, 표준 ${standardCycle}일) 힌트가 적용되었으나 cycle_confirmed 또는 has_warning 확인 근거가 없습니다.`,
+            });
+          } else if (isOutOfRange) {
+            infos.push({
+              type: 'KNOWN_IRREGULAR_CYCLE',
+              game: u.game,
+              version: u.version,
+              cycleDays,
+              message: `${u.game} ${u.version}: 변칙 주기 ${cycleDays}일 적용됨 (힌트: ${matchingHint.note || '사유 등록됨'})`,
+            });
+          }
+        } else if (isOutOfRange) {
+          if (hasExplicitCycleHint) {
             infos.push({
               type: 'KNOWN_IRREGULAR_CYCLE',
               game: u.game,
@@ -284,14 +474,91 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
         }
       }
 
-      // 배너 종료일 정합성 검사 (u.end_date vs nextU.date)
-      if (u.end_date && u.end_date >= nextU.date) {
+      // 원본 배너 종료일(클램핑 우회) 겹침 및 공백 검사
+      if (u._end_date_clamped === true || (rawEnd && rawEnd >= nextU.date)) {
         warnings.push({
-          type: 'BANNER_OVERLAP_NEXT_UPDATE',
+          type: 'RAW_END_DATE_OVERLAP',
           game: u.game,
           version: u.version,
-          message: `${u.game} ${u.version} 배너 종료일(${u.end_date})이 다음 버전 시작일(${nextU.date})과 겹치거나 늦습니다.`,
+          message: `${u.game} ${u.version} 원본 배너 종료일(${rawEnd})이 다음 버전 시작일(${nextU.date})과 겹치거나 늦습니다.`,
         });
+      } else if (rawEnd && isValidCalendarDate(rawEnd) && u.date >= HEURISTIC_MIN_DATE) {
+        const expectedEnd = formatDate(addDays(parseDate(nextU.date), -1));
+        if (rawEnd < expectedEnd) {
+          warnings.push({
+            type: 'VERSION_END_DATE_GAP',
+            game: u.game,
+            version: u.version,
+            message: `${u.game} ${u.version} 종료일(${rawEnd})과 다음 버전 시작일(${nextU.date}) 사이에 빈 공백이 있습니다 (기대 종료일: ${expectedEnd}).`,
+          });
+        }
+      }
+
+      // 비대칭 후반 이동 → 버전 총 기간 동반 연장/변형 의심 감지
+      if (isActiveFrontier && matchingHint?.cycle_confirmed !== true && !isWarningFlagged(u)) {
+        const fixedHalf = halfUpdates.find(
+          h => h.game === u.game && cleanVersion(h.version) === cleanVer && h.is_fixed && isValidCalendarDate(h.date)
+        );
+        if (fixedHalf) {
+          const halfOffset = getDaysDiff(parseDate(u.date), parseDate(fixedHalf.date));
+          const halfDuration = getDaysDiff(parseDate(fixedHalf.date), parseDate(nextU.date));
+          const stdHalf = config.halfCycle || 21;
+          const stdHalfDuration = standardCycle - stdHalf;
+          if (
+            halfOffset !== stdHalf &&
+            cycleDays !== standardCycle &&
+            (Math.abs(halfDuration - stdHalfDuration) <= 1 || cycleDays > standardCycle + 3)
+          ) {
+            warnings.push({
+              type: 'ASYMMETRIC_PHASE_EXTENDED_CYCLE',
+              game: u.game,
+              version: u.version,
+              message: `${u.game} ${u.version}: 후반 전환 간격(${halfOffset}일, 표준 ${stdHalf}일) 변동과 함께 버전 총 기간(${cycleDays}일, 표준 ${standardCycle}일 / 후반 ${halfDuration}일)도 변경되었습니다. 후반 시작일 기준 역산 오류 여부를 확인하세요.`,
+            });
+          }
+        }
+      }
+
+      // 전반 본문(detail) 픽업 종료일 ↔ end_date 교차 검증
+      if (u.is_fixed && u.date >= HEURISTIC_MIN_DATE && rawEnd && isValidCalendarDate(rawEnd) && u.detail) {
+        const bannerEnds = extractBannerEndEntries(u.detail, u.date);
+        const hasDayEndOnRawEnd = bannerEnds.some(
+          e => e.dateStr === rawEnd && e.hour !== null && e.hour >= 11 && e.hour <= 23
+        );
+        const dawnEndOnRawEnd = bannerEnds.find(
+          e => e.dateStr === rawEnd && e.hour !== null && e.hour < 6
+        );
+        if (dawnEndOnRawEnd && !hasDayEndOnRawEnd) {
+          warnings.push({
+            type: 'DAWN_END_BOUNDARY_SUSPECT',
+            game: u.game,
+            version: u.version,
+            message: `${u.game} ${u.version}: 본문에 새벽 종료(${dawnEndOnRawEnd.dateStr} ${dawnEndOnRawEnd.raw})만 있고 같은 날 낮 종료가 없으나 end_date가 동일(${rawEnd})합니다. 당일 점검 시 end_date는 전날이어야 합니다.`,
+          });
+        }
+
+        const maxAllowedBannerDate = formatDate(addDays(parseDate(rawEnd), 1));
+        const stdEndDate = formatDate(addDays(parseDate(u.date), standardCycle - 1));
+        const seenMismatch = new Set();
+        for (const e of bannerEnds) {
+          if (e.dateStr > maxAllowedBannerDate && !seenMismatch.has(e.dateStr)) {
+            seenMismatch.add(e.dateStr);
+            warnings.push({
+              type: 'DETAIL_DATE_MISMATCH',
+              game: u.game,
+              version: u.version,
+              message: `${u.game} ${u.version}: 본문 픽업 종료일(${e.dateStr})이 이벤트 end_date(${rawEnd}) 허용 범위(${maxAllowedBannerDate})를 초과합니다.`,
+            });
+          } else if (isActiveFrontier && e.dateStr === stdEndDate && rawEnd > e.dateStr && !seenMismatch.has(e.dateStr)) {
+            seenMismatch.add(e.dateStr);
+            warnings.push({
+              type: 'DETAIL_DATE_MISMATCH',
+              game: u.game,
+              version: u.version,
+              message: `${u.game} ${u.version}: 본문 픽업 종료일(${e.dateStr})은 표준 ${standardCycle}일 마감일과 일치하나 이벤트 end_date(${rawEnd})가 더 뒤로 밀려 있습니다.`,
+            });
+          }
+        }
       }
     }
   }
@@ -347,6 +614,55 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
           message: `${half.game} ${half.version} 후반 시작일(${half.date})이 차기 버전(${nextMain.version}) 시작일(${nextMain.date})보다 늦거나 같습니다.`,
         });
       }
+
+      // 전반/후반 종료일 일치 및 본문 날짜 교차 검증
+      if (half.is_fixed && half.date >= HEURISTIC_MIN_DATE) {
+        const halfRawEnd = half._raw_end_date || half.end_date;
+        const mainRawEnd = mainUpdate._raw_end_date || mainUpdate.end_date;
+        if (halfRawEnd && mainRawEnd && halfRawEnd !== mainRawEnd) {
+          warnings.push({
+            type: 'HALF_MAIN_END_DATE_MISMATCH',
+            game: half.game,
+            version: half.version,
+            message: `${half.game} ${half.version} 후반 종료일(${halfRawEnd})과 전반 종료일(${mainRawEnd})이 일치하지 않습니다.`,
+          });
+        }
+
+        const isActiveFrontier = !nextMain || !nextMain.is_fixed;
+        if (isActiveFrontier && halfRawEnd && isValidCalendarDate(halfRawEnd) && half.detail) {
+          const bannerEnds = extractBannerEndEntries(half.detail, half.date);
+          const hasDayEndOnRawEnd = bannerEnds.some(
+            e => e.dateStr === halfRawEnd && e.hour !== null && e.hour >= 11 && e.hour <= 23
+          );
+          const dawnEndOnRawEnd = bannerEnds.find(
+            e => e.dateStr === halfRawEnd && e.hour !== null && e.hour < 6
+          );
+          if (dawnEndOnRawEnd && !hasDayEndOnRawEnd) {
+            warnings.push({
+              type: 'DAWN_END_BOUNDARY_SUSPECT',
+              game: half.game,
+              version: half.version,
+              message: `${half.game} ${half.version}: 본문에 새벽 종료(${dawnEndOnRawEnd.dateStr} ${dawnEndOnRawEnd.raw})만 있고 같은 날 낮 종료가 없으나 end_date가 동일(${halfRawEnd})합니다. 당일 점검 시 end_date는 전날이어야 합니다.`,
+            });
+          }
+
+          const nextDayStr = formatDate(addDays(parseDate(halfRawEnd), 1));
+          const seenMismatch = new Set();
+          for (const e of bannerEnds) {
+            const isValidDayEnd = e.dateStr === halfRawEnd;
+            const isValidDawnEnd = e.hour !== null && e.hour < 6 && e.dateStr === nextDayStr;
+            if (!isValidDayEnd && !isValidDawnEnd && !seenMismatch.has(e.dateStr)) {
+              seenMismatch.add(e.dateStr);
+              warnings.push({
+                type: 'DETAIL_DATE_MISMATCH',
+                game: half.game,
+                version: half.version,
+                message: `${half.game} ${half.version}: 후반 본문 픽업 종료일(${e.dateStr}${e.hour !== null ? ` ${String(e.hour).padStart(2, '0')}:${String(e.minute).padStart(2, '0')}` : ''})이 end_date(${halfRawEnd})와 일치하지 않습니다.`,
+              });
+            }
+          }
+        }
+      }
     }
 
     if (half.end_date && half.date > half.end_date) {
@@ -393,7 +709,27 @@ export function validateSchedule(allEvents, gamesConfig = {}, hintsData = { hint
             message: `${s.game} ${s.version} 공식방송일(${s.date})이 업데이트일(${relatedUpdate.date})보다 늦거나 같습니다.`,
           });
         }
+      } else if (s.date >= HEURISTIC_MIN_DATE) {
+        const offsetDays = getDaysDiff(parseDate(s.date), parseDate(relatedUpdate.date));
+        if (offsetDays < 2 || offsetDays > 21) {
+          warnings.push({
+            type: 'STREAM_OFFSET_OUT_OF_RANGE',
+            game: s.game,
+            version: s.version,
+            message: `${s.game} ${s.version} 공식방송일(${s.date})이 업데이트일(${relatedUpdate.date}) 기준 D-${offsetDays}로 정상 범위(D-2 ~ D-21)를 벗어났습니다.`,
+          });
+        }
       }
+    }
+
+    if (!s.is_fixed && parseDate(s.date).getDay() === 0) {
+      infos.push({
+        type: 'PREDICTED_STREAM_SUNDAY_NOTE',
+        game: s.game,
+        version: s.version,
+        date: s.date,
+        message: `${s.game} ${s.version} 예상 공식방송(${s.date})이 일요일로 산출되었습니다 — 직전 버전 기간·업데이트 요일 연쇄 점검 참고`,
+      });
     }
   }
 
