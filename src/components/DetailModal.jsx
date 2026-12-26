@@ -8,6 +8,9 @@ import {
   X,
   Maximize2,
   AlertTriangle,
+  Megaphone,
+  ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 import { trackOutboundLink } from '../utils/analytics';
 import {
@@ -16,6 +19,7 @@ import {
   cleanEventDisplayTitle,
   hasScheduleWarning,
 } from '../utils/eventTextParser';
+import { getRelatedNoticesForEvent } from '../utils/noticeEventLink';
 import { getTodayStrKST, diffDays, parseDateStr, getKoreanDayName } from '../utils/dateKST';
 import ModalShell from './common/ModalShell';
 import '../styles/components.css';
@@ -97,12 +101,27 @@ const computeLiveDDayBadge = (event, todayStr) => {
 /**
  * DetailModal — 일정 상세 모달 (v1.3.0 구조화 상세 뷰)
  */
-export default function DetailModal({ event, events, displayTypeName, gamesConfig, onClose }) {
+export default function DetailModal({
+  event,
+  events,
+  notices = [],
+  displayTypeName,
+  gamesConfig,
+  onOpenNotice,
+  onClose,
+}) {
   const todayStr = useMemo(() => getTodayStrKST(), []);
   const [isImageZoomed, setIsImageZoomed] = useState(false);
+  const [isNoticesExpanded, setIsNoticesExpanded] = useState(false);
+
+  const relatedNotices = useMemo(
+    () => getRelatedNoticesForEvent(event, notices, events),
+    [event, notices, events]
+  );
 
   useEffect(() => {
     setIsImageZoomed(false);
+    setIsNoticesExpanded(false);
   }, [event]);
 
   useEffect(() => {
@@ -376,6 +395,65 @@ export default function DetailModal({ event, events, displayTypeName, gamesConfi
                   </div>
                 );
               })}
+            </div>
+          )}
+
+          {/* ── Related Notices (B안: 상세 카드와 메타데이터 사이 저채도 슬림 연결 행) ── */}
+          {relatedNotices.length > 0 && onOpenNotice && (
+            <div className="detail-related-notice-wrap">
+              <div className="detail-related-notice-row">
+                <button
+                  type="button"
+                  className="detail-related-notice-btn"
+                  onClick={() => onOpenNotice(relatedNotices[0])}
+                >
+                  <Megaphone size={13} className="detail-related-notice-btn__icon" aria-hidden="true" />
+                  <span className="detail-related-notice-btn__label">관련 공지</span>
+                  <span className="detail-related-notice-btn__title">{relatedNotices[0].title}</span>
+                  {relatedNotices[0].date && (
+                    <span className="detail-related-notice-btn__date">
+                      {relatedNotices[0].date.slice(5, 7)}/{relatedNotices[0].date.slice(8, 10)}
+                    </span>
+                  )}
+                  <ChevronRight size={14} className="detail-related-notice-btn__arrow" aria-hidden="true" />
+                </button>
+
+                {relatedNotices.length > 1 && (
+                  <button
+                    type="button"
+                    className={`detail-related-notice-more ${
+                      isNoticesExpanded ? 'detail-related-notice-more--open' : ''
+                    }`}
+                    onClick={() => setIsNoticesExpanded((prev) => !prev)}
+                    aria-expanded={isNoticesExpanded}
+                  >
+                    <span>{isNoticesExpanded ? '접기' : `외 ${relatedNotices.length - 1}건`}</span>
+                    <ChevronDown size={12} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {relatedNotices.length > 1 && isNoticesExpanded && (
+                <div className="detail-related-notice-extra">
+                  {relatedNotices.slice(1).map((notice) => (
+                    <button
+                      key={notice.id}
+                      type="button"
+                      className="detail-related-notice-btn detail-related-notice-btn--extra"
+                      onClick={() => onOpenNotice(notice)}
+                    >
+                      <Megaphone size={12} className="detail-related-notice-btn__icon" aria-hidden="true" />
+                      <span className="detail-related-notice-btn__title">{notice.title}</span>
+                      {notice.date && (
+                        <span className="detail-related-notice-btn__date">
+                          {notice.date.slice(5, 7)}/{notice.date.slice(8, 10)}
+                        </span>
+                      )}
+                      <ChevronRight size={13} className="detail-related-notice-btn__arrow" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 

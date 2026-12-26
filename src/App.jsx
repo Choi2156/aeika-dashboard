@@ -270,6 +270,25 @@ export default function App() {
     setSelectedNotice(null);
   }, []);
 
+  const handleOpenEventFromNotice = useCallback((event) => {
+    if (!event) return;
+    trackScheduleEventClick(event, '', 'notice_modal');
+    trackModalOpen('detail');
+    setIsNoticeModalOpen(false);
+    setSelectedNotice(null);
+    setSelectedEventTypeName('');
+    setSelectedEvent(event);
+  }, []);
+
+  const handleOpenNoticeFromEvent = useCallback((notice) => {
+    if (!notice) return;
+    trackModalOpen('notice');
+    setSelectedEvent(null);
+    setSelectedEventTypeName('');
+    setSelectedNotice(notice);
+    setIsNoticeModalOpen(true);
+  }, []);
+
   const handleOpenCalendarModal = useCallback(
     (targetYear = null, targetMonth = null, source = 'control_bar') => {
       const { year: kstY, month: kstM } = getNowKSTParts();
@@ -461,8 +480,10 @@ export default function App() {
           <DetailModal
             event={selectedEvent}
             events={events}
+            notices={notices}
             displayTypeName={selectedEventTypeName}
             gamesConfig={gamesConfig}
+            onOpenNotice={handleOpenNoticeFromEvent}
             onClose={() => setSelectedEvent(null)}
           />
         )}
@@ -504,6 +525,9 @@ export default function App() {
             onClose={handleCloseNotice}
             notices={notices}
             selectedNotice={selectedNotice}
+            events={events}
+            gamesConfig={gamesConfig}
+            onSelectEvent={handleOpenEventFromNotice}
           />
         )}
 

@@ -1,7 +1,14 @@
-import { useState, useEffect, memo } from 'react';
+import { useState, useEffect, useMemo, memo } from 'react';
 import { X, Megaphone, Calendar, ExternalLink, ChevronRight } from 'lucide-react';
 import NoticeCategoryBadge from './NoticeCategoryBadge';
 import ModalShell from './common/ModalShell';
+import { cleanEventDisplayTitle } from '../utils/eventTextParser';
+import {
+  getRelatedEventsForNotice,
+  getShortGameLabel,
+  formatRelatedEventTag,
+  formatRelatedEventPeriod,
+} from '../utils/noticeEventLink';
 import '../styles/NoticeModal.css';
 
 function renderNoticeLine(rawLine, idx) {
@@ -36,7 +43,15 @@ function renderNoticeLine(rawLine, idx) {
   return <p key={idx}>{trimmed}</p>;
 }
 
-function NoticeModal({ isOpen, onClose, notices = [], selectedNotice = null }) {
+function NoticeModal({
+  isOpen,
+  onClose,
+  notices = [],
+  selectedNotice = null,
+  events = [],
+  gamesConfig = {},
+  onSelectEvent,
+}) {
   const [activeNoticeId, setActiveNoticeId] = useState(null);
 
   useEffect(() => {
@@ -50,6 +65,11 @@ function NoticeModal({ isOpen, onClose, notices = [], selectedNotice = null }) {
   }, [isOpen, selectedNotice, notices]);
 
   const currentActive = notices.find((n) => n.id === activeNoticeId) || notices[0];
+
+  const relatedEvents = useMemo(
+    () => getRelatedEventsForNotice(currentActive, events),
+    [currentActive, events]
+  );
 
   return (
     <ModalShell
@@ -145,6 +165,58 @@ function NoticeModal({ isOpen, onClose, notices = [], selectedNotice = null }) {
                       .split('\n')
                       .map((line, idx) => renderNoticeLine(line, idx))}
                   </div>
+
+                  {relatedEvents.length > 0 && onSelectEvent && (
+                    <section className="notice-related-events" aria-label="관련 일정">
+                      <div className="notice-related-events__header">
+                        <Calendar size={13} aria-hidden="true" />
+                        <span>관련 일정 ({relatedEvents.length})</span>
+                      </div>
+                      <div className="notice-related-events__grid">
+                        {relatedEvents.map((ev) => {
+                          const gConfig = gamesConfig?.[ev.game] || {};
+                          const dotColor = gConfig?.theme?.color || '#38bdf8';
+                          const shortGame = getShortGameLabel(ev.game);
+                          const tag = formatRelatedEventTag(ev);
+                          const period = formatRelatedEventPeriod(ev);
+                          const isPredicted = !(ev.is_fixed === true || ev.is_fixed === 'true');
+                          const displayTitle = cleanEventDisplayTitle(ev.title, ev.game) || ev.title;
+
+                          return (
+                            <button
+                              key={ev.id}
+                              type="button"
+                              className="notice-related-event-card"
+                              onClick={() => onSelectEvent(ev)}
+                            >
+                              <div className="notice-related-event-card__top">
+                                <span
+                                  className="notice-related-event-card__dot"
+                                  style={{ backgroundColor: dotColor }}
+                                  aria-hidden="true"
+                                />
+                                <span className="notice-related-event-card__meta">
+                                  {tag ? `${shortGame} · ${tag}` : shortGame}
+                                </span>
+                                {isPredicted && (
+                                  <span className="notice-related-event-card__pred">예상</span>
+                                )}
+                                <ChevronRight
+                                  size={13}
+                                  className="notice-related-event-card__arrow"
+                                  aria-hidden="true"
+                                />
+                              </div>
+                              <div className="notice-related-event-card__title">{displayTitle}</div>
+                              {period && (
+                                <div className="notice-related-event-card__date">{period}</div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
 
                   {currentActive.link && (
                     <div className="notice-detail-content__link-box">

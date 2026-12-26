@@ -55,7 +55,12 @@ export default function ModalShell({
     });
 
     try {
-      window.history.pushState({ modal: modalKey }, '');
+      // 모달 간 직접 전환 시 기존 모달 히스토리 슬롯을 교체하여 잔여 히스토리 및 뒤로가기 충돌 방지
+      if (window.history.state && window.history.state.modal) {
+        window.history.replaceState({ modal: modalKey }, '');
+      } else {
+        window.history.pushState({ modal: modalKey }, '');
+      }
       pushedHistoryRef.current = true;
     } catch {
       pushedHistoryRef.current = false;
